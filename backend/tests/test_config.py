@@ -1,4 +1,3 @@
-import os
 from app.config import get_settings
 
 def test_settings_load_from_env(monkeypatch):
