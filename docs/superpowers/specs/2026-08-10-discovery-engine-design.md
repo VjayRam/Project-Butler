@@ -118,7 +118,9 @@ runs per cluster, not per NGO, so one search serves every NGO in that cluster.
 
 ## Out of Scope (Future Phases)
 
-- Automated application generation/submission.
+- Automated application generation/submission, including document storage integration (e.g.
+  Google Drive and/or direct upload) to source the NGO's own materials for filling applications —
+  to be scoped in its own design spec when Phase 2 starts.
 - Monitoring for responses to submitted applications.
 - Paid LLM/search provider integration (Anthropic, OpenAI, Candid, etc.) — abstraction layer is
   built to support this later, but no paid provider is wired up in Phase 1.
