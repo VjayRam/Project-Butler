@@ -17,13 +17,16 @@ Multi-tenant: any NGO can sign up and get its own profile, matches, and dashboar
 ## Tech Stack
 
 - Backend: Python + FastAPI
-- Database: Postgres + pgvector (for embedding similarity search)
+- Database: Supabase free tier (managed Postgres + pgvector, includes built-in auth if useful
+  later); connection is standard Postgres so migrating to a self-hosted or other cloud provider
+  later is a connection-string change, not a data-model change
 - Frontend: Next.js/React
 - Scheduler: APScheduler (local dev), running daily/periodic jobs
 - LLM provider abstraction: OpenRouter, Groq, NVIDIA NIM (free-tier to start; interface designed
   so paid providers — Anthropic, OpenAI — can be added later without touching call sites)
 - Web search provider abstraction: Tavily, Brave (free-tier to start, configurable)
-- Hosting: local Docker Compose for initial development; cloud deployment deferred
+- Hosting: backend/frontend run locally for initial development, pointed at Supabase for the
+  database; full cloud deployment of the app itself deferred
 
 ## Data Model & Privacy
 
