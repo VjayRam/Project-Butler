@@ -4,9 +4,9 @@
 
 **Goal:** Build the Phase 1 Discovery/Matching engine — NGOs sign up, describe themselves, and get a continuously-refreshed, ranked list of grant/sponsorship opportunities sourced from structured government feeds and an AI web-research agent.
 
-**Architecture:** FastAPI backend on Supabase Postgres (+pgvector), with a strict two-table split between sensitive NGO identity data and the "matching profile" that's safe to send to external LLM/search APIs. A daily scheduler runs structured feed sync (Grants.gov, SAM.gov) and, every 2-3 days, a per-cluster AI web-research agent, followed by a matching pipeline (embedding pre-filter + LLM scoring). A minimal Next.js frontend handles onboarding and the results dashboard.
+**Architecture:** FastAPI backend (managed with uv) on Supabase Postgres (+pgvector), with a strict two-table split between sensitive NGO identity data and the "matching profile" that's safe to send to external LLM/search APIs. A daily scheduler runs structured feed sync (Grants.gov, SAM.gov) and, every 2-3 days, a per-cluster AI web-research agent, followed by a matching pipeline (embedding pre-filter + LLM scoring). A minimal Vite + React SPA handles onboarding and the results dashboard.
 
-**Tech Stack:** Python 3.11+, FastAPI, SQLAlchemy, asyncpg, Supabase (Postgres + pgvector), APScheduler, httpx, pytest, pytest-asyncio, respx (HTTP mocking); Next.js/React, TypeScript.
+**Tech Stack:** Python 3.11+ via uv, FastAPI, SQLAlchemy, asyncpg, Supabase (Postgres + pgvector), APScheduler, httpx, pytest, pytest-asyncio, respx (HTTP mocking); Vite, React 18, react-router, TypeScript, Vitest.
 
 ## Global Constraints
 
@@ -73,15 +73,21 @@ backend/
     test_api_matches.py
     test_security_no_identity_leak.py
     test_integration_full_run.py
-  requirements.txt
-  alembic/  (or supabase sql migration files under db/migrations/)
+  pyproject.toml               # uv-managed dependencies
+  db/migrations/                # supabase sql migration files
 
 frontend/
-  app/
-    onboarding/page.tsx
-    dashboard/page.tsx
-  lib/
-    api.ts                     # typed fetch wrappers for backend API
+  src/
+    pages/
+      OnboardingPage.tsx
+      DashboardPage.tsx
+    lib/
+      api.ts                   # typed fetch wrappers for backend API
+    App.tsx                     # react-router routes
+    main.tsx                    # Vite entrypoint
+  index.html
+  package.json
+  vite.config.ts
 ```
 
 ---
@@ -89,7 +95,7 @@ frontend/
 ## Task 1: Backend Project Scaffolding & Config
 
 **Files:**
-- Create: `backend/requirements.txt`
+- Create: `backend/pyproject.toml`
 - Create: `backend/app/__init__.py`
 - Create: `backend/app/config.py`
 - Create: `backend/app/main.py`
@@ -99,22 +105,17 @@ frontend/
 **Interfaces:**
 - Produces: `Settings` class (in `app/config.py`) with fields `database_url: str`, `llm_provider: str`, `search_provider: str`, `openrouter_api_key: str | None`, `groq_api_key: str | None`, `nim_api_key: str | None`, `tavily_api_key: str | None`, `brave_api_key: str | None`, `encryption_key: str`. Exposes `get_settings() -> Settings` (cached via `functools.lru_cache`).
 
-- [ ] **Step 1: Write requirements.txt**
+- [ ] **Step 1: Initialize the uv project and add dependencies**
 
+Run:
+```bash
+cd backend
+uv init --name discovery-engine --python 3.11
+uv add fastapi "uvicorn[standard]" "sqlalchemy[asyncio]" asyncpg pydantic-settings apscheduler httpx cryptography pgvector
+uv add --dev pytest pytest-asyncio respx
 ```
-fastapi==0.115.0
-uvicorn[standard]==0.30.6
-sqlalchemy[asyncio]==2.0.35
-asyncpg==0.29.0
-pydantic-settings==2.5.2
-apscheduler==3.10.4
-httpx==0.27.2
-cryptography==43.0.1
-pgvector==0.3.4
-pytest==8.3.3
-pytest-asyncio==0.24.0
-respx==0.21.1
-```
+
+This creates `backend/pyproject.toml` (dependency list, pinned via `uv.lock`) and a `.venv` managed entirely by uv — no manual `pip install` or `venv` activation needed. Every command below runs through `uv run <cmd>`, which uses that environment automatically.
 
 - [ ] **Step 2: Write the failing test for config loading**
 
@@ -137,7 +138,7 @@ def test_settings_load_from_env(monkeypatch):
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_config.py -v`
+Run: `cd backend && uv run pytest tests/test_config.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'app.config'`
 
 - [ ] **Step 4: Write app/config.py**
@@ -167,7 +168,7 @@ def get_settings() -> Settings:
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_config.py -v`
+Run: `cd backend && uv run pytest tests/test_config.py -v`
 Expected: PASS
 
 - [ ] **Step 6: Write .env.example and minimal main.py**
@@ -199,8 +200,8 @@ def health():
 - [ ] **Step 7: Commit**
 
 ```bash
-git add backend/requirements.txt backend/app/__init__.py backend/app/config.py backend/app/main.py backend/.env.example backend/tests/test_config.py
-git commit -m "feat: scaffold backend project with env-driven config"
+git add backend/pyproject.toml backend/uv.lock backend/app/__init__.py backend/app/config.py backend/app/main.py backend/.env.example backend/tests/test_config.py
+git commit -m "feat: scaffold backend project with uv and env-driven config"
 ```
 
 ---
@@ -372,7 +373,7 @@ async def test_migration_creates_expected_tables():
 
 Create a free Supabase project, set `TEST_DATABASE_URL` (its Postgres connection string) in the shell, then:
 
-Run: `cd backend && TEST_DATABASE_URL=<supabase-connection-string> pytest tests/test_db_schema.py -v`
+Run: `cd backend && TEST_DATABASE_URL=<supabase-connection-string> uv run pytest tests/test_db_schema.py -v`
 Expected: PASS (tables created)
 
 - [ ] **Step 5: Commit**
@@ -408,7 +409,7 @@ def test_encrypt_decrypt_roundtrip():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_crypto.py -v`
+Run: `cd backend && uv run pytest tests/test_crypto.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/crypto.py**
@@ -433,7 +434,7 @@ def decrypt_field(ciphertext: bytes) -> str:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && ENCRYPTION_KEY=$(python -c "import secrets;print(secrets.token_urlsafe(32))") pytest tests/test_crypto.py -v`
+Run: `cd backend && ENCRYPTION_KEY=$(uv run python -c "import secrets;print(secrets.token_urlsafe(32))") uv run pytest tests/test_crypto.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -492,7 +493,7 @@ def test_ngo_identity_has_no_plaintext_name_field():
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_models.py -v`
+Run: `cd backend && uv run pytest tests/test_models.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 4: Write app/models/ngo.py**
@@ -616,7 +617,7 @@ class Match(Base):
 
 - [ ] **Step 7: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_models.py -v`
+Run: `cd backend && uv run pytest tests/test_models.py -v`
 Expected: PASS
 
 - [ ] **Step 8: Commit**
@@ -700,7 +701,7 @@ async def test_onboarding_creates_ngo_and_returns_id(monkeypatch):
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_api_ngo.py -v`
+Run: `cd backend && uv run pytest tests/test_api_ngo.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'app.api'`
 
 - [ ] **Step 4: Write app/api/ngo.py**
@@ -762,7 +763,7 @@ app.include_router(ngo_router)
 
 - [ ] **Step 6: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_api_ngo.py -v`
+Run: `cd backend && uv run pytest tests/test_api_ngo.py -v`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
@@ -823,7 +824,7 @@ async def test_assign_cluster_creates_new_cluster_when_none_exists():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_clustering.py -v`
+Run: `cd backend && uv run pytest tests/test_clustering.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/clustering.py**
@@ -854,7 +855,7 @@ async def assign_cluster(session: AsyncSession, cause_area: str, geography_bucke
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_clustering.py -v`
+Run: `cd backend && uv run pytest tests/test_clustering.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -948,7 +949,7 @@ def test_factory_selects_provider_from_settings(monkeypatch):
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_llm_providers.py -v`
+Run: `cd backend && uv run pytest tests/test_llm_providers.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 4: Write the three provider implementations**
@@ -1051,7 +1052,7 @@ def get_llm_provider() -> LLMProvider:
 
 - [ ] **Step 6: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_llm_providers.py -v`
+Run: `cd backend && uv run pytest tests/test_llm_providers.py -v`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
@@ -1143,7 +1144,7 @@ def test_factory_selects_provider_from_settings(monkeypatch):
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_search_providers.py -v`
+Run: `cd backend && uv run pytest tests/test_search_providers.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 4: Write the two provider implementations**
@@ -1219,7 +1220,7 @@ def get_search_provider() -> SearchProvider:
 
 - [ ] **Step 6: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_search_providers.py -v`
+Run: `cd backend && uv run pytest tests/test_search_providers.py -v`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
@@ -1281,7 +1282,7 @@ async def test_should_skip_url_when_content_changed_or_new():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_dedup.py -v`
+Run: `cd backend && uv run pytest tests/test_dedup.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/dedup.py**
@@ -1333,7 +1334,7 @@ async def set_last_synced_at(session: AsyncSession, source_name: str, when: date
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_dedup.py -v`
+Run: `cd backend && uv run pytest tests/test_dedup.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1406,7 +1407,7 @@ async def test_sync_grants_gov_upserts_new_opportunities(monkeypatch):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_ingestion_grants_gov.py -v`
+Run: `cd backend && uv run pytest tests/test_ingestion_grants_gov.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/ingestion_grants_gov.py**
@@ -1467,7 +1468,7 @@ async def sync_grants_gov(session: AsyncSession, http_client: httpx.AsyncClient)
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_ingestion_grants_gov.py -v`
+Run: `cd backend && uv run pytest tests/test_ingestion_grants_gov.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1535,7 +1536,7 @@ async def test_sync_sam_gov_upserts_new_opportunities(monkeypatch):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_ingestion_sam_gov.py -v`
+Run: `cd backend && uv run pytest tests/test_ingestion_sam_gov.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/ingestion_sam_gov.py**
@@ -1590,7 +1591,7 @@ async def sync_sam_gov(session: AsyncSession, http_client: httpx.AsyncClient) ->
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_ingestion_sam_gov.py -v`
+Run: `cd backend && uv run pytest tests/test_ingestion_sam_gov.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1651,7 +1652,7 @@ async def test_is_cluster_on_cooldown_false_when_never_run():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_research_agent.py -v`
+Run: `cd backend && uv run pytest tests/test_research_agent.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/research_agent.py (query builder + cooldown)**
@@ -1693,7 +1694,7 @@ async def mark_cluster_run(session: AsyncSession, cluster_id) -> None:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_research_agent.py -v`
+Run: `cd backend && uv run pytest tests/test_research_agent.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1771,7 +1772,7 @@ async def test_run_cluster_research_upserts_new_opportunity(monkeypatch):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_research_agent.py -v`
+Run: `cd backend && uv run pytest tests/test_research_agent.py -v`
 Expected: FAIL with `AttributeError: module ... has no attribute 'run_cluster_research'`
 
 - [ ] **Step 3: Append the pipeline function to app/services/research_agent.py**
@@ -1876,7 +1877,7 @@ async def run_cluster_research(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_research_agent.py -v`
+Run: `cd backend && uv run pytest tests/test_research_agent.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -1945,7 +1946,7 @@ async def test_score_and_upsert_matches_writes_new_match():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_matching.py -v`
+Run: `cd backend && uv run pytest tests/test_matching.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/services/matching.py**
@@ -2041,7 +2042,7 @@ async def score_and_upsert_matches(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_matching.py -v`
+Run: `cd backend && uv run pytest tests/test_matching.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -2109,7 +2110,7 @@ async def test_run_cluster_research_job_isolates_per_cluster_failure(monkeypatch
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_scheduler.py -v`
+Run: `cd backend && uv run pytest tests/test_scheduler.py -v`
 Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Write app/scheduler.py**
@@ -2214,7 +2215,7 @@ app = FastAPI(title="Discovery Engine", lifespan=lifespan)
 
 - [ ] **Step 5: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_scheduler.py -v`
+Run: `cd backend && uv run pytest tests/test_scheduler.py -v`
 Expected: PASS
 
 - [ ] **Step 6: Commit**
@@ -2294,7 +2295,7 @@ async def test_update_match_status(monkeypatch):
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `cd backend && pytest tests/test_api_matches.py -v`
+Run: `cd backend && uv run pytest tests/test_api_matches.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'app.api.matches'`
 
 - [ ] **Step 4: Write app/api/matches.py**
@@ -2350,7 +2351,7 @@ app.include_router(matches_router)
 
 - [ ] **Step 6: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_api_matches.py -v`
+Run: `cd backend && uv run pytest tests/test_api_matches.py -v`
 Expected: PASS
 
 - [ ] **Step 7: Commit**
@@ -2437,7 +2438,7 @@ def test_ngo_identity_and_matching_profile_are_disjoint_types():
 
 - [ ] **Step 2: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_security_no_identity_leak.py -v`
+Run: `cd backend && uv run pytest tests/test_security_no_identity_leak.py -v`
 Expected: PASS (this is a guard test against regressions — if a future change adds identity fields to `NgoMatchingProfile` or starts passing `NgoIdentity` into a prompt, this test catches it)
 
 - [ ] **Step 3: Commit**
@@ -2524,12 +2525,12 @@ async def test_full_run_cluster_search_to_match(monkeypatch):
 
 - [ ] **Step 2: Run test to verify it passes**
 
-Run: `cd backend && pytest tests/test_integration_full_run.py -v`
+Run: `cd backend && uv run pytest tests/test_integration_full_run.py -v`
 Expected: PASS
 
 - [ ] **Step 3: Run the full test suite**
 
-Run: `cd backend && pytest -v`
+Run: `cd backend && uv run pytest -v`
 Expected: All tests PASS (Task 2's `test_db_schema.py` will skip unless `TEST_DATABASE_URL` is set)
 
 - [ ] **Step 4: Commit**
@@ -2541,16 +2542,21 @@ git commit -m "test: add end-to-end integration test for cluster research throug
 
 ---
 
-## Task 19: Frontend — NGO Onboarding Form
+## Task 19: Frontend — Vite Scaffold, Router, and Onboarding Form
 
 **Files:**
 - Create: `frontend/package.json`
-- Create: `frontend/lib/api.ts`
-- Create: `frontend/app/onboarding/page.tsx`
-- Test: `frontend/lib/api.test.ts`
+- Create: `frontend/vite.config.ts`
+- Create: `frontend/tsconfig.json`
+- Create: `frontend/index.html`
+- Create: `frontend/src/main.tsx`
+- Create: `frontend/src/App.tsx`
+- Create: `frontend/src/lib/api.ts`
+- Create: `frontend/src/pages/OnboardingPage.tsx`
+- Test: `frontend/src/lib/api.test.ts`
 
 **Interfaces:**
-- Produces: `async function onboardNgo(payload: NgoOnboardingPayload): Promise<{ ngo_id: string }>` in `lib/api.ts`, calling `POST /ngos` on the backend (base URL from `NEXT_PUBLIC_API_URL` env var).
+- Produces: `async function onboardNgo(payload: NgoOnboardingPayload): Promise<{ ngo_id: string }>`, `fetchMatches`, `updateMatchStatus`, `MatchDto` in `src/lib/api.ts`, calling the backend (base URL from `VITE_API_URL` env var, Vite's client-env convention). Routes `/onboarding` and `/dashboard` are registered in `App.tsx` via `react-router-dom`.
 
 - [ ] **Step 1: Write frontend/package.json**
 
@@ -2559,30 +2565,92 @@ git commit -m "test: add end-to-end integration test for cluster research throug
   "name": "discovery-engine-frontend",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
     "test": "vitest run"
   },
   "dependencies": {
-    "next": "14.2.13",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.26.2"
   },
   "devDependencies": {
+    "@vitejs/plugin-react": "4.3.1",
     "typescript": "5.6.2",
+    "vite": "5.4.7",
     "vitest": "2.1.1",
     "@types/react": "18.3.9",
+    "@types/react-dom": "18.3.0",
     "@types/node": "22.5.5"
   }
 }
 ```
 
-- [ ] **Step 2: Write the failing test**
+- [ ] **Step 2: Write vite.config.ts, tsconfig.json, index.html, and main.tsx**
 
 ```typescript
-// frontend/lib/api.test.ts
+// frontend/vite.config.ts
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+});
+```
+
+```json
+// frontend/tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src"]
+}
+```
+
+```html
+<!-- frontend/index.html -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Discovery Engine</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+```
+
+```tsx
+// frontend/src/main.tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+```
+
+- [ ] **Step 3: Write the failing test**
+
+```typescript
+// frontend/src/lib/api.test.ts
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { onboardNgo } from "./api";
 
@@ -2613,16 +2681,16 @@ describe("onboardNgo", () => {
 });
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [ ] **Step 4: Run test to verify it fails**
 
 Run: `cd frontend && npm install && npm test`
 Expected: FAIL with `Cannot find module './api'`
 
-- [ ] **Step 4: Write frontend/lib/api.ts**
+- [ ] **Step 5: Write frontend/src/lib/api.ts**
 
 ```typescript
-// frontend/lib/api.ts
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// frontend/src/lib/api.ts
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export interface NgoOnboardingPayload {
   legal_name: string;
@@ -2680,18 +2748,17 @@ export async function updateMatchStatus(matchId: string, status: string): Promis
 }
 ```
 
-- [ ] **Step 5: Run test to verify it passes**
+- [ ] **Step 6: Run test to verify it passes**
 
 Run: `cd frontend && npm test`
 Expected: PASS
 
-- [ ] **Step 6: Write the onboarding page**
+- [ ] **Step 7: Write the onboarding page**
 
 ```tsx
-// frontend/app/onboarding/page.tsx
-"use client";
+// frontend/src/pages/OnboardingPage.tsx
 import { useState } from "react";
-import { onboardNgo } from "../../lib/api";
+import { onboardNgo } from "../lib/api";
 
 export default function OnboardingPage() {
   const [form, setForm] = useState({
@@ -2739,11 +2806,30 @@ export default function OnboardingPage() {
 }
 ```
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 8: Write App.tsx with routes (dashboard route is a placeholder until Task 20)**
+
+```tsx
+// frontend/src/App.tsx
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import OnboardingPage from "./pages/OnboardingPage";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="*" element={<Navigate to="/onboarding" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+```
+
+- [ ] **Step 9: Commit**
 
 ```bash
-git add frontend/package.json frontend/lib/api.ts frontend/lib/api.test.ts frontend/app/onboarding/page.tsx
-git commit -m "feat: add frontend onboarding form and typed API client"
+git add frontend/package.json frontend/vite.config.ts frontend/tsconfig.json frontend/index.html frontend/src/main.tsx frontend/src/App.tsx frontend/src/lib/api.ts frontend/src/lib/api.test.ts frontend/src/pages/OnboardingPage.tsx
+git commit -m "feat: scaffold Vite+React frontend with router and onboarding form"
 ```
 
 ---
@@ -2751,21 +2837,23 @@ git commit -m "feat: add frontend onboarding form and typed API client"
 ## Task 20: Frontend — Matches Dashboard
 
 **Files:**
-- Create: `frontend/app/dashboard/page.tsx`
+- Create: `frontend/src/pages/DashboardPage.tsx`
+- Modify: `frontend/src/App.tsx`
 
 **Interfaces:**
-- Consumes: `fetchMatches`, `updateMatchStatus` (Task 19).
+- Consumes: `fetchMatches`, `updateMatchStatus`, `MatchDto` (Task 19).
 
 - [ ] **Step 1: Write the dashboard page**
 
 ```tsx
-// frontend/app/dashboard/page.tsx
-"use client";
+// frontend/src/pages/DashboardPage.tsx
 import { useEffect, useState } from "react";
-import { fetchMatches, updateMatchStatus, MatchDto } from "../../lib/api";
+import { useSearchParams } from "react-router-dom";
+import { fetchMatches, updateMatchStatus, MatchDto } from "../lib/api";
 
-export default function DashboardPage({ searchParams }: { searchParams: { ngoId?: string } }) {
-  const ngoId = searchParams.ngoId;
+export default function DashboardPage() {
+  const [searchParams] = useSearchParams();
+  const ngoId = searchParams.get("ngoId");
   const [matches, setMatches] = useState<MatchDto[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -2800,21 +2888,42 @@ export default function DashboardPage({ searchParams }: { searchParams: { ngoId?
 }
 ```
 
-- [ ] **Step 2: Manual smoke test**
+- [ ] **Step 2: Register the dashboard route in App.tsx**
 
-Run backend (`cd backend && uvicorn app.main:app --reload`) and frontend (`cd frontend && npm run dev`), then walk through: submit the onboarding form → note the returned `ngo_id` → visit `/dashboard?ngoId=<id>` → confirm it loads (empty list is expected until scheduled jobs have run at least once).
+```tsx
+// frontend/src/App.tsx — replace the routes block
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import OnboardingPage from "./pages/OnboardingPage";
+import DashboardPage from "./pages/DashboardPage";
 
-- [ ] **Step 3: Commit**
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="*" element={<Navigate to="/onboarding" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+```
+
+- [ ] **Step 3: Manual smoke test**
+
+Run backend (`cd backend && uv run uvicorn app.main:app --reload`) and frontend (`cd frontend && npm run dev`), then walk through: submit the onboarding form at `/onboarding` → note the returned `ngo_id` → visit `/dashboard?ngoId=<id>` → confirm it loads (empty list is expected until scheduled jobs have run at least once).
+
+- [ ] **Step 4: Commit**
 
 ```bash
-git add frontend/app/dashboard/page.tsx
-git commit -m "feat: add matches dashboard page"
+git add frontend/src/pages/DashboardPage.tsx frontend/src/App.tsx
+git commit -m "feat: add matches dashboard page and route"
 ```
 
 ---
 
 ## Self-Review Notes
 
-- **Spec coverage:** two-tier NGO data model (Task 4), encryption (Task 3), LLM/search provider abstractions (Tasks 7-8), structured feed ingestion for both sources with incremental sync (Tasks 10-11), AI research agent with cluster batching, cooldown, and dedup (Tasks 9, 12-13), embedding pre-filter + LLM scoring (Task 14), per-unit error isolation in the scheduler (Task 15), dashboard API and pages (Tasks 16, 19-20), and an explicit security guard test (Task 17) are all covered.
+- **Spec coverage:** uv-managed backend (Task 1), two-tier NGO data model (Task 4), encryption (Task 3), LLM/search provider abstractions (Tasks 7-8), structured feed ingestion for both sources with incremental sync (Tasks 10-11), AI research agent with cluster batching, cooldown, and dedup (Tasks 9, 12-13), embedding pre-filter + LLM scoring (Task 14), per-unit error isolation in the scheduler (Task 15), dashboard API and Vite+React pages (Tasks 16, 19-20), and an explicit security guard test (Task 17) are all covered.
 - **Type consistency:** `ngo_id` is `uuid.UUID` throughout; `NgoMatchingProfile`/`NgoIdentity` field names match between Task 4 (models) and Task 5 (API); `LLMProvider.complete()` and `SearchProvider.search()` signatures are identical everywhere they're consumed (Tasks 13-14 use the exact same method names defined in Tasks 7-8).
 - **No placeholders:** every step has runnable code; no "TBD" or "add error handling" steps remain.

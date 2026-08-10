@@ -16,11 +16,13 @@ Multi-tenant: any NGO can sign up and get its own profile, matches, and dashboar
 
 ## Tech Stack
 
-- Backend: Python + FastAPI
+- Backend: Python + FastAPI, managed with uv (dependency resolution, virtualenv, and script
+  running — replaces pip/venv/requirements.txt)
 - Database: Supabase free tier (managed Postgres + pgvector, includes built-in auth if useful
   later); connection is standard Postgres so migrating to a self-hosted or other cloud provider
   later is a connection-string change, not a data-model change
-- Frontend: Next.js/React
+- Frontend: Vite + React (client-side SPA with react-router), not Next.js — no SSR/server
+  complexity needed for a form + dashboard, faster dev startup and smaller build
 - Scheduler: APScheduler (local dev), running daily/periodic jobs
 - LLM provider abstraction: OpenRouter, Groq, NVIDIA NIM (free-tier to start; interface designed
   so paid providers — Anthropic, OpenAI — can be added later without touching call sites)
