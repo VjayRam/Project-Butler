@@ -46,6 +46,8 @@ async def test_matching_prompt_never_contains_identity_fields(monkeypatch):
 
     await score_and_upsert_matches(session, ngo_profile, [candidate], llm_provider)
 
+    assert len(captured_prompts) == 1
+
     for prompt in captured_prompts:
         assert SENSITIVE_MARKER not in prompt
         assert "ein" not in prompt.lower()
