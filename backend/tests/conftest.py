@@ -1,6 +1,13 @@
 # backend/tests/conftest.py
+import os
 import pytest
-from app.config import get_settings
+
+# Set at import time, before any test module imports `app.main`: the app now
+# reads settings at import (CORS origins), so collection needs valid config.
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
+os.environ.setdefault("ENCRYPTION_KEY", "a" * 32)
+
+from app.config import get_settings  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _default_settings_env(monkeypatch):

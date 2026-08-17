@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     tavily_api_key: str | None = None
     brave_api_key: str | None = None
     encryption_key: str
+    # Comma-separated list of browser origins allowed to call this API.
+    cors_allowed_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_allowed_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
 
 @lru_cache
 def get_settings() -> Settings:
