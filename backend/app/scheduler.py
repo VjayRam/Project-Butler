@@ -22,17 +22,24 @@ async def _fetch_all_ngo_profiles(session) -> list[NgoMatchingProfile]:
     result = await session.execute(select(NgoMatchingProfile))
     return list(result.scalars().all())
 
+# NOTE ON SESSION SCOPING (Global Constraint: per-unit failure isolation).
+# Every unit of work below gets its OWN session, committed at the end of that
+# unit. Sharing one session across the whole job would break isolation: a
+# DB-level failure in one unit leaves the shared session in a rollback-required
+# state, so every subsequent unit's `execute` would raise PendingRollbackError,
+# and a single terminal commit would also flush the failed unit's partial writes.
+
 async def run_daily_structured_sync() -> dict:
     processed, errors = 0, 0
-    async with get_session() as session:
-        for sync_fn in (sync_grants_gov, sync_sam_gov):
-            try:
+    for sync_fn in (sync_grants_gov, sync_sam_gov):
+        try:
+            async with get_session() as session:
                 async with httpx.AsyncClient() as client:
                     processed += await sync_fn(session, client)
-            except Exception:
-                logger.exception("structured sync source failed")
-                errors += 1
-        await session.commit()
+                await session.commit()
+        except Exception:
+            logger.exception("structured sync source failed")
+            errors += 1
     return {"processed": processed, "errors": errors}
 
 async def run_cluster_research_job() -> dict:
@@ -41,16 +48,18 @@ async def run_cluster_research_job() -> dict:
     llm_provider = get_llm_provider()
     async with get_session() as session:
         clusters = await _fetch_all_clusters(session)
-        for cluster in clusters:
-            try:
+
+    for cluster in clusters:
+        try:
+            async with get_session() as session:
                 async with httpx.AsyncClient() as client:
                     processed += await run_cluster_research(
                         session, cluster, search_provider, llm_provider, client
                     )
-            except Exception:
-                logger.exception("cluster research failed for cluster %s", getattr(cluster, "id", "?"))
-                errors += 1
-        await session.commit()
+                await session.commit()
+        except Exception:
+            logger.exception("cluster research failed for cluster %s", getattr(cluster, "id", "?"))
+            errors += 1
     return {"processed": processed, "errors": errors}
 
 async def run_matching_job() -> dict:
@@ -58,14 +67,16 @@ async def run_matching_job() -> dict:
     llm_provider = get_llm_provider()
     async with get_session() as session:
         profiles = await _fetch_all_ngo_profiles(session)
-        for profile in profiles:
-            try:
+
+    for profile in profiles:
+        try:
+            async with get_session() as session:
                 candidates = await top_candidates(session, profile)
                 processed += await score_and_upsert_matches(session, profile, candidates, llm_provider)
-            except Exception:
-                logger.exception("matching failed for ngo %s", getattr(profile, "ngo_id", "?"))
-                errors += 1
-        await session.commit()
+                await session.commit()
+        except Exception:
+            logger.exception("matching failed for ngo %s", getattr(profile, "ngo_id", "?"))
+            errors += 1
     return {"processed": processed, "errors": errors}
 
 def start_scheduler() -> AsyncIOScheduler:
