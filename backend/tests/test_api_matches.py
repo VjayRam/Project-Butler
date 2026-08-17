@@ -29,3 +29,17 @@ async def test_update_match_status(monkeypatch):
         resp = await client.patch(f"/matches/{uuid.uuid4()}", json={"status": "applied"})
 
     assert resp.status_code == 200
+
+@pytest.mark.asyncio
+async def test_update_match_status_rejects_unknown_status(monkeypatch):
+    """I8: an out-of-range status must 422 at the schema, not 500 on the DB CHECK."""
+    from app.api import matches as matches_module
+    update = AsyncMock(return_value=True)
+    monkeypatch.setattr(matches_module, "update_match_status", update)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.patch(f"/matches/{uuid.uuid4()}", json={"status": "banana"})
+
+    assert resp.status_code == 422
+    update.assert_not_awaited()
