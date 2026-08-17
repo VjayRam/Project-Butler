@@ -1,6 +1,6 @@
 # backend/tests/test_research_agent.py
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 from app.services.research_agent import build_queries, is_cluster_on_cooldown, mark_cluster_run
 
@@ -79,3 +79,4 @@ async def test_run_cluster_research_upserts_new_opportunity(monkeypatch):
     added = session.add.call_args[0][0]
     assert added.source_url == "https://example.com/grant"
     assert added.source_type == "ai_research"
+    assert added.deadline == date(2026, 12, 1)

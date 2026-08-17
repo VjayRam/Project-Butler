@@ -1,5 +1,5 @@
 # backend/app/services/research_agent.py
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.opportunity import ClusterQueryState, Opportunity
@@ -58,6 +58,15 @@ async def _with_retry(coro_fn, *args, max_attempts: int = 2, **kwargs):
             logger.warning("attempt %d/%d failed: %s", attempt + 1, max_attempts, exc)
     raise last_exc
 
+def _parse_deadline(value) -> date | None:
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        logger.warning("could not parse deadline %r, treating as no deadline", value)
+        return None
+
 async def run_cluster_research(
     session,
     cluster,
@@ -109,6 +118,8 @@ async def run_cluster_research(
             )
             existing = existing_row.scalar_one_or_none()
 
+            deadline = _parse_deadline(extracted.get("deadline"))
+
             if existing is None:
                 session.add(Opportunity(
                     source_url=result.url,
@@ -116,6 +127,7 @@ async def run_cluster_research(
                     funder_name=extracted.get("funder_name"),
                     title=extracted.get("title", result.title),
                     description=extracted.get("description"),
+                    deadline=deadline,
                     eligibility_criteria=extracted.get("eligibility_criteria"),
                     funding_amount=extracted.get("funding_amount"),
                     cause_tags=extracted.get("cause_tags"),
@@ -125,6 +137,7 @@ async def run_cluster_research(
             else:
                 existing.title = extracted.get("title", existing.title)
                 existing.description = extracted.get("description", existing.description)
+                existing.deadline = deadline
 
     await mark_cluster_run(session, cluster.id)
     return count
