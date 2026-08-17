@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import math
+from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.ngo import NgoMatchingProfile
@@ -28,7 +29,7 @@ async def top_candidates(session: AsyncSession, ngo_profile: NgoMatchingProfile,
     embedding = ngo_profile.profile_embedding or embed_text(ngo_profile.mission_statement)
     result = await session.execute(
         select(Opportunity)
-        .where(Opportunity.deadline.is_(None) | (Opportunity.deadline >= __import__("datetime").date.today()))
+        .where(Opportunity.deadline.is_(None) | (Opportunity.deadline >= date.today()))
         .order_by(Opportunity.description_embedding.cosine_distance(embedding))
         .limit(limit)
     )

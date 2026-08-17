@@ -1,8 +1,28 @@
 # backend/app/services/research_agent.py
+import json
+import logging
 from datetime import datetime, date, timedelta, timezone
+
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.opportunity import ClusterQueryState, Opportunity
+
+from app.models.opportunity import ClusterQueryState
+from app.providers.llm.base import LLMProvider
+from app.providers.search.base import SearchProvider
+from app.services import dedup
+from app.services.dedup import normalize_url
+from app.services.opportunity_upsert import upsert_opportunity
+
+logger = logging.getLogger(__name__)
+
+EXTRACTION_PROMPT = """You are extracting structured grant/sponsorship opportunity data from a web page.
+Return ONLY valid JSON with keys: title, funder_name, deadline (YYYY-MM-DD or null), description,
+eligibility_criteria, funding_amount, cause_tags (list of strings), geography_scope.
+
+Page content:
+{content}
+"""
 
 def build_queries(cause_area: str, geography_bucket: str) -> list[str]:
     return [
@@ -30,23 +50,6 @@ async def mark_cluster_run(session: AsyncSession, cluster_id) -> None:
         session.add(ClusterQueryState(cluster_id=cluster_id, last_run_at=now))
     else:
         state.last_run_at = now
-
-import json
-import logging
-import httpx
-from app.providers.search.base import SearchProvider
-from app.providers.llm.base import LLMProvider
-from app.services import dedup
-
-logger = logging.getLogger(__name__)
-
-EXTRACTION_PROMPT = """You are extracting structured grant/sponsorship opportunity data from a web page.
-Return ONLY valid JSON with keys: title, funder_name, deadline (YYYY-MM-DD or null), description,
-eligibility_criteria, funding_amount, cause_tags (list of strings), geography_scope.
-
-Page content:
-{content}
-"""
 
 async def _with_retry(coro_fn, *args, max_attempts: int = 2, **kwargs):
     last_exc = None
@@ -79,6 +82,7 @@ async def run_cluster_research(
 
     queries = build_queries(cluster.cause_area, cluster.geography_bucket)
     count = 0
+    successful_queries = 0
     seen_urls_this_run: set[str] = set()
 
     for query in queries:
@@ -88,10 +92,15 @@ async def run_cluster_research(
             logger.warning("search failed for query %r, skipping", query)
             continue
 
+        # A query that returned results counts as "ran", even if every result is
+        # a duplicate and no opportunity is written.
+        successful_queries += 1
+
         for result in results:
-            if result.url in seen_urls_this_run:
+            url = normalize_url(result.url)
+            if url in seen_urls_this_run:
                 continue
-            seen_urls_this_run.add(result.url)
+            seen_urls_this_run.add(url)
 
             try:
                 page = await _with_retry(http_client.get, result.url, timeout=15)
@@ -101,7 +110,7 @@ async def run_cluster_research(
                 continue
 
             content = page.text
-            if await dedup.should_skip_url(session, result.url, content):
+            if await dedup.should_skip_url(session, url, content):
                 continue
 
             try:
@@ -113,31 +122,29 @@ async def run_cluster_research(
                 logger.warning("extraction failed for %s, skipping", result.url)
                 continue
 
-            existing_row = await session.execute(
-                select(Opportunity).where(Opportunity.source_url == result.url)
-            )
-            existing = existing_row.scalar_one_or_none()
-
-            deadline = _parse_deadline(extracted.get("deadline"))
-
-            if existing is None:
-                session.add(Opportunity(
-                    source_url=result.url,
-                    source_type="ai_research",
-                    funder_name=extracted.get("funder_name"),
-                    title=extracted.get("title", result.title),
-                    description=extracted.get("description"),
-                    deadline=deadline,
-                    eligibility_criteria=extracted.get("eligibility_criteria"),
-                    funding_amount=extracted.get("funding_amount"),
-                    cause_tags=extracted.get("cause_tags"),
-                    geography_scope=extracted.get("geography_scope"),
-                ))
+            _, created = await upsert_opportunity(session, url, {
+                "source_type": "ai_research",
+                "funder_name": extracted.get("funder_name"),
+                "title": extracted.get("title") or result.title,
+                "description": extracted.get("description"),
+                "deadline": _parse_deadline(extracted.get("deadline")),
+                "eligibility_criteria": extracted.get("eligibility_criteria"),
+                "funding_amount": extracted.get("funding_amount"),
+                "cause_tags": extracted.get("cause_tags"),
+                "geography_scope": extracted.get("geography_scope"),
+            })
+            if created:
                 count += 1
-            else:
-                existing.title = extracted.get("title", existing.title)
-                existing.description = extracted.get("description", existing.description)
-                existing.deadline = deadline
 
-    await mark_cluster_run(session, cluster.id)
+    # Only start the cooldown if the cluster actually got a research run. If every
+    # query failed (e.g. a search-provider outage) we must be free to retry
+    # tomorrow rather than block this cluster for the full cooldown window.
+    if successful_queries:
+        await mark_cluster_run(session, cluster.id)
+    else:
+        logger.warning(
+            "no query succeeded for cluster %s, not starting cooldown",
+            getattr(cluster, "id", "?"),
+        )
+
     return count

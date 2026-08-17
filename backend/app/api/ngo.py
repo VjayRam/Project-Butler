@@ -6,6 +6,7 @@ from app.crypto import encrypt_field
 from app.models.ngo import NgoIdentity, NgoMatchingProfile
 from app.schemas.ngo import NgoOnboardingRequest, NgoOnboardingResponse
 from app.services.clustering import assign_cluster
+from app.services.matching import embed_text
 
 router = APIRouter(prefix="/ngos", tags=["ngo"])
 
@@ -19,6 +20,7 @@ async def create_ngo(payload: NgoOnboardingRequest) -> uuid.UUID:
             budget_range=payload.budget_range,
             org_size_bucket=payload.org_size_bucket,
             past_grants=payload.past_grants,
+            profile_embedding=embed_text(payload.mission_statement),
         )
         session.add(profile)
         await session.flush()

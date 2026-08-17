@@ -1,7 +1,43 @@
 # backend/tests/test_api_ngo.py
 import pytest
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock
 from httpx import AsyncClient, ASGITransport
 from app.main import app
+
+PAYLOAD = {
+    "legal_name": "Acme Foundation",
+    "mission_statement": "We provide clean water access.",
+    "cause_area": "environment",
+    "geography_bucket": "US-CA",
+    "org_type": "501c3",
+    "budget_range": "100k-500k",
+    "org_size_bucket": "1-10",
+}
+
+
+@pytest.mark.asyncio
+async def test_create_ngo_sets_profile_embedding(monkeypatch):
+    """C1: nothing else writes profile_embedding, so onboarding must."""
+    from app.api import ngo as ngo_module
+    from app.schemas.ngo import NgoOnboardingRequest
+
+    session = MagicMock()
+    session.flush = AsyncMock()
+    session.commit = AsyncMock()
+
+    @asynccontextmanager
+    async def fake_get_session():
+        yield session
+
+    monkeypatch.setattr(ngo_module, "get_session", fake_get_session)
+    monkeypatch.setattr(ngo_module, "assign_cluster", AsyncMock(return_value="cluster-1"))
+
+    await ngo_module.create_ngo(NgoOnboardingRequest(**PAYLOAD))
+
+    profile = session.add.call_args_list[0][0][0]
+    assert len(profile.profile_embedding) == 384
+    assert any(v != 0.0 for v in profile.profile_embedding)
 
 @pytest.mark.asyncio
 async def test_onboarding_creates_ngo_and_returns_id(monkeypatch):
