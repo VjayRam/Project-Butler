@@ -739,6 +739,131 @@ select:hover:not(:focus, :disabled) {
   font-size: 0.85rem;
 }
 
+.landing {
+  width: 100%;
+  max-width: 880px;
+  animation: fade-slide-up var(--duration-slow) var(--ease-smooth) both;
+}
+
+.landing__hero {
+  padding: 2rem 0 3.5rem;
+  max-width: 640px;
+}
+
+.landing__headline {
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0 0 1rem;
+}
+
+.landing__subhead {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+  margin: 0 0 1.75rem;
+}
+
+.landing__cta-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.landing__link {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.landing__link:hover {
+  color: var(--color-primary);
+}
+
+.landing__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+  padding: 2rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.step-card {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1.5rem;
+  transition: transform var(--duration-base) var(--ease-spring), box-shadow var(--duration-base) var(--ease-smooth);
+}
+
+.step-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.step-card__num {
+  display: inline-block;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-100);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  margin-bottom: 0.9rem;
+}
+
+.step-card__title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  margin: 0 0 0.4rem;
+}
+
+.step-card__body {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.trust-band {
+  padding: 2.5rem 2rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--color-primary-100), var(--color-blue-light));
+  margin: 1rem 0 2rem;
+}
+
+.trust-band__title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin: 0 0 0.6rem;
+  color: var(--color-primary-700);
+}
+
+.trust-band__body {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--color-text);
+  margin: 0;
+  max-width: 60ch;
+}
+
+.cta-band {
+  text-align: center;
+  padding: 2.5rem 0 1rem;
+}
+
+.cta-band__title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  margin: 0 0 1.25rem;
+}
+
 .empty-state {
   text-align: center;
   color: var(--color-text-muted);
