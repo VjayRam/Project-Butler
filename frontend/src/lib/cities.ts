@@ -1,0 +1,62 @@
+// Curated major cities per state, keyed by the same "US-XX" values used in
+// locations.ts. Not exhaustive — the City field always falls back to free
+// text ("Other / not listed") so any city can still be entered.
+export const CITIES_BY_LOCATION: Record<string, string[]> = {
+  "US-AL": ["Birmingham", "Montgomery", "Huntsville", "Mobile"],
+  "US-AK": ["Anchorage", "Fairbanks", "Juneau"],
+  "US-AZ": ["Phoenix", "Tucson", "Mesa", "Scottsdale"],
+  "US-AR": ["Little Rock", "Fayetteville", "Fort Smith"],
+  "US-CA": ["Los Angeles", "San Francisco", "San Diego", "San Jose", "Sacramento", "Oakland"],
+  "US-CO": ["Denver", "Colorado Springs", "Boulder", "Fort Collins"],
+  "US-CT": ["Hartford", "New Haven", "Stamford", "Bridgeport"],
+  "US-DE": ["Wilmington", "Dover", "Newark"],
+  "US-DC": ["Washington"],
+  "US-FL": ["Miami", "Orlando", "Tampa", "Jacksonville", "Tallahassee"],
+  "US-GA": ["Atlanta", "Savannah", "Augusta", "Athens"],
+  "US-HI": ["Honolulu", "Hilo", "Kailua"],
+  "US-ID": ["Boise", "Idaho Falls", "Coeur d'Alene"],
+  "US-IL": ["Chicago", "Springfield", "Aurora", "Naperville"],
+  "US-IN": ["Indianapolis", "Fort Wayne", "Bloomington"],
+  "US-IA": ["Des Moines", "Cedar Rapids", "Iowa City"],
+  "US-KS": ["Wichita", "Topeka", "Overland Park"],
+  "US-KY": ["Louisville", "Lexington", "Bowling Green"],
+  "US-LA": ["New Orleans", "Baton Rouge", "Shreveport"],
+  "US-ME": ["Portland", "Augusta", "Bangor"],
+  "US-MD": ["Baltimore", "Annapolis", "Rockville"],
+  "US-MA": ["Boston", "Cambridge", "Worcester", "Springfield"],
+  "US-MI": ["Detroit", "Grand Rapids", "Ann Arbor", "Lansing"],
+  "US-MN": ["Minneapolis", "Saint Paul", "Rochester"],
+  "US-MS": ["Jackson", "Gulfport", "Hattiesburg"],
+  "US-MO": ["Kansas City", "St. Louis", "Springfield", "Columbia"],
+  "US-MT": ["Billings", "Missoula", "Helena"],
+  "US-NE": ["Omaha", "Lincoln", "Bellevue"],
+  "US-NV": ["Las Vegas", "Reno", "Henderson"],
+  "US-NH": ["Manchester", "Concord", "Nashua"],
+  "US-NJ": ["Newark", "Jersey City", "Trenton", "Princeton"],
+  "US-NM": ["Albuquerque", "Santa Fe", "Las Cruces"],
+  "US-NY": ["New York City", "Buffalo", "Rochester", "Albany", "Syracuse"],
+  "US-NC": ["Charlotte", "Raleigh", "Durham", "Greensboro"],
+  "US-ND": ["Fargo", "Bismarck", "Grand Forks"],
+  "US-OH": ["Columbus", "Cleveland", "Cincinnati", "Toledo"],
+  "US-OK": ["Oklahoma City", "Tulsa", "Norman"],
+  "US-OR": ["Portland", "Eugene", "Salem", "Bend"],
+  "US-PA": ["Philadelphia", "Pittsburgh", "Harrisburg", "Allentown"],
+  "US-RI": ["Providence", "Warwick", "Newport"],
+  "US-SC": ["Columbia", "Charleston", "Greenville"],
+  "US-SD": ["Sioux Falls", "Rapid City", "Pierre"],
+  "US-TN": ["Nashville", "Memphis", "Knoxville", "Chattanooga"],
+  "US-TX": ["Houston", "Austin", "Dallas", "San Antonio", "Fort Worth"],
+  "US-UT": ["Salt Lake City", "Provo", "Ogden"],
+  "US-VT": ["Burlington", "Montpelier", "Rutland"],
+  "US-VA": ["Richmond", "Virginia Beach", "Arlington", "Norfolk"],
+  "US-WA": ["Seattle", "Spokane", "Tacoma", "Olympia"],
+  "US-WV": ["Charleston", "Huntington", "Morgantown"],
+  "US-WI": ["Milwaukee", "Madison", "Green Bay"],
+  "US-WY": ["Cheyenne", "Casper", "Laramie"],
+};
+
+export const OTHER_CITY_OPTION = "__other__";
+
+export function getCitiesForLocation(locationValue: string): string[] {
+  return CITIES_BY_LOCATION[locationValue] ?? [];
+}

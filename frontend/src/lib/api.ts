@@ -7,6 +7,7 @@ export interface NgoOnboardingPayload {
   contact_email?: string;
   contact_phone?: string;
   exact_budget?: string;
+  website?: string;
   mission_statement: string;
   cause_area: string;
   geography_bucket: string;

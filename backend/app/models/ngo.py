@@ -23,6 +23,7 @@ class NgoMatchingProfile(Base):
     budget_range: Mapped[str] = mapped_column(String, nullable=False)
     org_size_bucket: Mapped[str] = mapped_column(String, nullable=False)
     past_grants: Mapped[str | None] = mapped_column(Text, nullable=True)
+    website: Mapped[str | None] = mapped_column(Text, nullable=True)
     cluster_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("ngo_clusters.id"), nullable=True)
     profile_embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
@@ -32,7 +33,7 @@ class NgoIdentity(Base):
     __tablename__ = "ngo_identity"
     ngo_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ngo_matching_profile.ngo_id"), primary_key=True)
     legal_name_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    ein_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    ein_hash: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     address_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     contact_email_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     contact_phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)

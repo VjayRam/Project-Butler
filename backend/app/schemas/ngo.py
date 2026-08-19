@@ -9,6 +9,7 @@ class NgoOnboardingRequest(BaseModel):
     contact_email: str | None = None
     contact_phone: str | None = None
     exact_budget: str | None = None
+    website: str | None = None
     mission_statement: str
     cause_area: str
     geography_bucket: str

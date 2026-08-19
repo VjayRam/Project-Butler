@@ -57,6 +57,6 @@ def test_ngo_identity_and_matching_profile_are_disjoint_types():
     from app.models.ngo import NgoIdentity, NgoMatchingProfile
     identity_cols = {c.name for c in NgoIdentity.__table__.columns}
     profile_cols = {c.name for c in NgoMatchingProfile.__table__.columns}
-    sensitive_terms = {"legal_name_enc", "ein_enc", "address_enc", "contact_email_enc", "contact_phone_enc", "exact_budget_enc"}
+    sensitive_terms = {"legal_name_enc", "ein_hash", "address_enc", "contact_email_enc", "contact_phone_enc", "exact_budget_enc"}
     assert sensitive_terms.issubset(identity_cols)
     assert sensitive_terms.isdisjoint(profile_cols)

@@ -2,7 +2,7 @@
 import uuid
 from fastapi import APIRouter
 from app.db import get_session
-from app.crypto import encrypt_field
+from app.crypto import encrypt_field, hash_field
 from app.models.ngo import NgoIdentity, NgoMatchingProfile
 from app.schemas.ngo import NgoOnboardingRequest, NgoOnboardingResponse
 from app.services.clustering import assign_cluster
@@ -20,6 +20,7 @@ async def create_ngo(payload: NgoOnboardingRequest) -> uuid.UUID:
             budget_range=payload.budget_range,
             org_size_bucket=payload.org_size_bucket,
             past_grants=payload.past_grants,
+            website=payload.website,
             profile_embedding=embed_text(payload.mission_statement),
         )
         session.add(profile)
@@ -30,7 +31,7 @@ async def create_ngo(payload: NgoOnboardingRequest) -> uuid.UUID:
         identity = NgoIdentity(
             ngo_id=profile.ngo_id,
             legal_name_enc=encrypt_field(payload.legal_name),
-            ein_enc=encrypt_field(payload.ein) if payload.ein else None,
+            ein_hash=hash_field(payload.ein) if payload.ein else None,
             address_enc=encrypt_field(payload.address) if payload.address else None,
             contact_email_enc=encrypt_field(payload.contact_email) if payload.contact_email else None,
             contact_phone_enc=encrypt_field(payload.contact_phone) if payload.contact_phone else None,
