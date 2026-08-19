@@ -61,8 +61,8 @@ async def score_and_upsert_matches(
                 eligibility=opp.eligibility_criteria or "",
             ))
             parsed = json.loads(raw)
-        except Exception:
-            logger.warning("scoring failed for opportunity %s, skipping", opp.id)
+        except Exception as exc:
+            logger.warning("scoring failed for opportunity %s, skipping: %s", opp.id, exc)
             continue
 
         existing_row = await session.execute(

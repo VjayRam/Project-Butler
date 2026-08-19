@@ -20,6 +20,7 @@ def _default_settings_env(monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", "a" * 32)
     monkeypatch.setenv("LLM_PROVIDER", "openrouter")
     monkeypatch.setenv("SEARCH_PROVIDER", "tavily")
+    monkeypatch.setenv("SAM_GOV_API_KEY", "test-sam-gov-key")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

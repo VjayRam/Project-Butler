@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     nim_api_key: str | None = None
     tavily_api_key: str | None = None
     brave_api_key: str | None = None
+    sam_gov_api_key: str | None = None
     encryption_key: str
     # Comma-separated list of browser origins allowed to call this API.
     cors_allowed_origins: str = "http://localhost:5173"
