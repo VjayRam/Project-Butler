@@ -29,16 +29,37 @@ export async function onboardNgo(payload: NgoOnboardingPayload): Promise<{ ngo_i
   return resp.json();
 }
 
+export type FunderType = "government" | "corporate" | "individual";
+
 export interface MatchDto {
   id: string;
   opportunity_id: string;
   fit_score: number;
   rationale: string;
   status: string;
+  opportunity_title: string;
+  funder_name: string | null;
+  funder_type: FunderType | null;
+  source_url: string;
+  deadline: string | null;
+  updated_at: string;
 }
 
-export async function fetchMatches(ngoId: string): Promise<MatchDto[]> {
-  const resp = await fetch(`${API_BASE}/ngos/${ngoId}/matches`);
+export type MatchSort = "fit" | "updated" | "deadline";
+
+export interface MatchListResult {
+  items: MatchDto[];
+  total: number;
+}
+
+export async function fetchMatches(
+  ngoId: string,
+  options: { sort?: MatchSort; limit?: number; offset?: number; funderType?: FunderType } = {}
+): Promise<MatchListResult> {
+  const { sort = "fit", limit = 15, offset = 0, funderType } = options;
+  const params = new URLSearchParams({ sort, limit: String(limit), offset: String(offset) });
+  if (funderType) params.set("funder_type", funderType);
+  const resp = await fetch(`${API_BASE}/ngos/${ngoId}/matches?${params}`);
   if (!resp.ok) {
     throw new Error(`Failed to fetch matches: ${resp.status}`);
   }

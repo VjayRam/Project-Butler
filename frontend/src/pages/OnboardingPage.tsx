@@ -4,9 +4,29 @@ import { onboardNgo } from "../lib/api";
 import FilterSelect from "../components/FilterSelect";
 import BudgetRangeSlider from "../components/BudgetRangeSlider";
 import CityField from "../components/CityField";
+import DotMatrixLoader from "../components/DotMatrixLoader";
+import SelectDropdown from "../components/SelectDropdown";
 import { US_STATE_LOCATIONS } from "../lib/locations";
 
 const EIN_PATTERN = /^\d{2}-?\d{7}$/;
+
+const ORG_TYPE_OPTIONS = [
+  { value: "501c3-public-charity", label: "501(c)(3) — Public charity" },
+  { value: "501c3-private-foundation", label: "501(c)(3) — Private foundation" },
+  { value: "501c4-social-welfare", label: "501(c)(4) — Social welfare" },
+  { value: "501c6-trade-association", label: "501(c)(6) — Trade/business association" },
+  { value: "fiscally-sponsored", label: "Fiscally sponsored (not independently incorporated)" },
+  { value: "international-ngo", label: "International NGO (non-US legal structure)" },
+  { value: "other", label: "Other / not yet incorporated" },
+];
+
+const ORG_SIZE_OPTIONS = [
+  { value: "1-10", label: "1–10 employees" },
+  { value: "10-50", label: "10–50 employees" },
+  { value: "50-100", label: "50–100 employees" },
+  { value: "100-500", label: "100–500 employees" },
+  { value: "500+", label: "500+ employees" },
+];
 
 function formatEin(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 9);
@@ -34,6 +54,14 @@ export default function OnboardingPage() {
 
     if (form.ein !== "" && !EIN_PATTERN.test(form.ein)) {
       setError("EIN must be in the format 12-3456789.");
+      return;
+    }
+    if (!form.org_type) {
+      setError("Please select an organization type.");
+      return;
+    }
+    if (!form.org_size_bucket) {
+      setError("Please select an organization size.");
       return;
     }
 
@@ -179,17 +207,13 @@ export default function OnboardingPage() {
 
           <div className="field">
             <label htmlFor="org_type">Organization type</label>
-            <select id="org_type" value={form.org_type}
-              onChange={(e) => setForm({ ...form, org_type: e.target.value })} required>
-              <option value="" disabled>Select organization type</option>
-              <option value="501c3-public-charity">501(c)(3) — Public charity</option>
-              <option value="501c3-private-foundation">501(c)(3) — Private foundation</option>
-              <option value="501c4-social-welfare">501(c)(4) — Social welfare</option>
-              <option value="501c6-trade-association">501(c)(6) — Trade/business association</option>
-              <option value="fiscally-sponsored">Fiscally sponsored (not independently incorporated)</option>
-              <option value="international-ngo">International NGO (non-US legal structure)</option>
-              <option value="other">Other / not yet incorporated</option>
-            </select>
+            <SelectDropdown
+              id="org_type"
+              placeholder="Select organization type"
+              options={ORG_TYPE_OPTIONS}
+              value={form.org_type}
+              onChange={(value) => setForm({ ...form, org_type: value })}
+            />
           </div>
           <div className="field">
             <label htmlFor="budget_range">Budget range</label>
@@ -200,19 +224,17 @@ export default function OnboardingPage() {
           </div>
           <div className="field">
             <label htmlFor="org_size_bucket">Organization size</label>
-            <select id="org_size_bucket" value={form.org_size_bucket}
-              onChange={(e) => setForm({ ...form, org_size_bucket: e.target.value })} required>
-              <option value="" disabled>Select organization size</option>
-              <option value="1-10">1–10 employees</option>
-              <option value="10-50">10–50 employees</option>
-              <option value="50-100">50–100 employees</option>
-              <option value="100-500">100–500 employees</option>
-              <option value="500+">500+ employees</option>
-            </select>
+            <SelectDropdown
+              id="org_size_bucket"
+              placeholder="Select organization size"
+              options={ORG_SIZE_OPTIONS}
+              value={form.org_size_bucket}
+              onChange={(value) => setForm({ ...form, org_size_bucket: value })}
+            />
           </div>
           {error && <p className="alert" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
-            {submitting ? "Submitting..." : "Submit"}
+            {submitting ? <DotMatrixLoader size={16} label="Submitting" /> : "Submit"}
           </button>
         </form>
       </div>

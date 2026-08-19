@@ -17,12 +17,20 @@ from app.services.opportunity_upsert import upsert_opportunity
 logger = logging.getLogger(__name__)
 
 EXTRACTION_PROMPT = """You are extracting structured grant/sponsorship opportunity data from a web page.
-Return ONLY valid JSON with keys: title, funder_name, deadline (YYYY-MM-DD or null), description,
-eligibility_criteria, funding_amount, cause_tags (list of strings), geography_scope.
+Return ONLY valid JSON with keys: title, funder_name, funder_type (one of "government", "corporate",
+"individual" - classify based on who is offering the funding), deadline (YYYY-MM-DD or null),
+description, eligibility_criteria, funding_amount, cause_tags (list of strings), geography_scope.
 
 Page content:
 {content}
 """
+
+_VALID_FUNDER_TYPES = {"government", "corporate", "individual"}
+
+def _normalize_funder_type(value) -> str | None:
+    if isinstance(value, str) and value.lower() in _VALID_FUNDER_TYPES:
+        return value.lower()
+    return None
 
 def build_queries(cause_area: str, geography_bucket: str) -> list[str]:
     return [
@@ -125,6 +133,7 @@ async def run_cluster_research(
             _, created = await upsert_opportunity(session, url, {
                 "source_type": "ai_research",
                 "funder_name": extracted.get("funder_name"),
+                "funder_type": _normalize_funder_type(extracted.get("funder_type")),
                 "title": extracted.get("title") or result.title,
                 "description": extracted.get("description"),
                 "deadline": _parse_deadline(extracted.get("deadline")),

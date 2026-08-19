@@ -1,24 +1,136 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fetchMatches, updateMatchStatus, MatchDto } from "../lib/api";
+import { fetchMatches, updateMatchStatus, FunderType, MatchDto, MatchSort } from "../lib/api";
+import DotMatrixLoader from "../components/DotMatrixLoader";
+import SelectDropdown from "../components/SelectDropdown";
+
+const STATUS_OPTIONS = [
+  { value: "new", label: "New" },
+  { value: "reviewed", label: "Reviewed" },
+  { value: "applied", label: "Applied" },
+  { value: "dismissed", label: "Dismissed" },
+];
+
+const SORT_LABELS: Record<MatchSort, string> = {
+  fit: "Match score",
+  updated: "Date updated",
+  deadline: "Deadline",
+};
+
+const FUNDER_TYPE_LABELS: Record<FunderType, string> = {
+  government: "Government",
+  corporate: "Corporate",
+  individual: "Individual",
+};
+
+const FUNDER_TYPE_FILTERS: (FunderType | null)[] = [null, "government", "corporate", "individual"];
+
+const PAGE_SIZE = 15;
+const MIN_LIST_WIDTH = 300;
+const MAX_LIST_WIDTH = 560;
+const DEFAULT_LIST_WIDTH = 380;
+
+function formatDeadline(deadline: string | null): string {
+  if (!deadline) return "No deadline";
+  return new Date(deadline).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatUpdated(updatedAt: string): string {
+  return new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function sourceLabel(sourceUrl: string): string {
+  try {
+    return new URL(sourceUrl).hostname.replace(/^www\./, "");
+  } catch {
+    return sourceUrl;
+  }
+}
+
+function FunderTag({ funderType }: { funderType: FunderType | null }) {
+  return (
+    <span className={"funder-tag" + (funderType ? ` funder-tag--${funderType}` : " funder-tag--unknown")}>
+      {funderType ? FUNDER_TYPE_LABELS[funderType] : "Unclassified"}
+    </span>
+  );
+}
 
 export default function DashboardPage() {
   const [searchParams] = useSearchParams();
   const ngoId = searchParams.get("ngoId");
   const [matches, setMatches] = useState<MatchDto[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<MatchSort>("deadline");
+  const [funderFilter, setFunderFilter] = useState<FunderType | null>(null);
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [listWidth, setListWidth] = useState(DEFAULT_LIST_WIDTH);
+  const draggingRef = useRef(false);
+
+  useEffect(() => {
+    setPage(0);
+  }, [sortBy, funderFilter, ngoId]);
 
   useEffect(() => {
     if (!ngoId) return;
-    fetchMatches(ngoId).then(setMatches).catch((err) => setError(err.message));
-  }, [ngoId]);
+    setLoading(true);
+    fetchMatches(ngoId, {
+      sort: sortBy,
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+      funderType: funderFilter ?? undefined,
+    })
+      .then(({ items, total: t }) => {
+        setMatches(items);
+        setTotal(t);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [ngoId, sortBy, funderFilter, page]);
+
+  useEffect(() => {
+    if (matches.length === 0) {
+      setSelectedId(null);
+    } else if (!matches.some((m) => m.id === selectedId)) {
+      setSelectedId(matches[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matches]);
+
+  const selected = matches.find((m) => m.id === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  function startResize(e: React.MouseEvent) {
+    e.preventDefault();
+    draggingRef.current = true;
+    const startX = e.clientX;
+    const startWidth = listWidth;
+
+    function onMove(ev: MouseEvent) {
+      if (!draggingRef.current) return;
+      const next = startWidth + (ev.clientX - startX);
+      setListWidth(Math.min(MAX_LIST_WIDTH, Math.max(MIN_LIST_WIDTH, next)));
+    }
+    function onUp() {
+      draggingRef.current = false;
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    }
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }
+
+  async function handleStatusChange(matchId: string, status: string) {
+    await updateMatchStatus(matchId, status);
+    setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, status } : m)));
+  }
 
   if (!ngoId) {
     return (
       <div className="page">
-        <div className="card">
-          <p className="alert" role="alert">Missing ngoId query param.</p>
-        </div>
+        <div className="card"><p className="alert" role="alert">Missing ngoId query param.</p></div>
       </div>
     );
   }
@@ -31,42 +143,132 @@ export default function DashboardPage() {
     );
   }
 
-  async function handleStatusChange(matchId: string, status: string) {
-    await updateMatchStatus(matchId, status);
-    setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, status } : m)));
-  }
-
   return (
-    <div className="page">
-      <p className="page__eyebrow">Phase 1 · Discovery</p>
-      <h1 className="page__title">Your matches</h1>
-      <p className="page__subtitle">Ranked by fit score. Update status as you review each one.</p>
+    <div className="dashboard-page">
+      <div className="dashboard-page__header">
+        <p className="page__eyebrow">Phase 1 · Discovery</p>
+        <h1 className="page__title">Your matches</h1>
+      </div>
 
-      {matches.length === 0 ? (
+      {loading && matches.length === 0 && total === 0 ? (
+        <div className="loading-panel">
+          <DotMatrixLoader size={28} label="Loading matches" />
+        </div>
+      ) : total === 0 && !funderFilter ? (
         <div className="empty-state">
           No matches yet. Matches appear once the daily discovery and matching jobs have run.
         </div>
       ) : (
-        <ul className="match-list">
-          {matches.map((m, index) => (
-            <li key={m.id} className="match-card" style={{ animationDelay: `${index * 60}ms` }}>
-              <div className="match-card__body">
-                <div className="match-card__score">Fit {m.fit_score}</div>
-                <p className="match-card__rationale">{m.rationale}</p>
+        <div className="dashboard-layout">
+          <div className="dashboard-list" style={{ width: listWidth }}>
+            <div className="dashboard-list__toolbar">
+              <span className="dashboard-list__count">{total} matches</span>
+              <div className="dashboard-list__sort">
+                <span>Sort</span>
+                <SelectDropdown
+                  value={sortBy}
+                  onChange={(v) => setSortBy(v as MatchSort)}
+                  options={(Object.keys(SORT_LABELS) as MatchSort[]).map((key) => ({
+                    value: key,
+                    label: SORT_LABELS[key],
+                  }))}
+                />
               </div>
-              <select
-                className="match-card__status"
-                value={m.status}
-                onChange={(e) => handleStatusChange(m.id, e.target.value)}
-              >
-                <option value="new">New</option>
-                <option value="reviewed">Reviewed</option>
-                <option value="applied">Applied</option>
-                <option value="dismissed">Dismissed</option>
-              </select>
-            </li>
-          ))}
-        </ul>
+            </div>
+
+            <div className="dashboard-list__filters">
+              {FUNDER_TYPE_FILTERS.map((ft) => (
+                <button
+                  key={ft ?? "all"}
+                  type="button"
+                  className={"filter-chip" + (funderFilter === ft ? " filter-chip--active" : "")}
+                  onClick={() => setFunderFilter(ft)}
+                >
+                  {ft ? FUNDER_TYPE_LABELS[ft] : "All"}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <div className="loading-panel"><DotMatrixLoader size={24} label="Loading matches" /></div>
+            ) : matches.length === 0 ? (
+              <div className="empty-state empty-state--inline">No matches for this filter.</div>
+            ) : (
+              <ul className="dashboard-list__items">
+                {matches.map((m) => (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      className={"match-row" + (m.id === selectedId ? " match-row--selected" : "")}
+                      onClick={() => setSelectedId(m.id)}
+                    >
+                      <div className="match-row__top">
+                        <FunderTag funderType={m.funder_type} />
+                        <span className="match-row__score">Match score: {m.fit_score}</span>
+                      </div>
+                      <div className="match-row__title">{m.opportunity_title}</div>
+                      <div className="match-row__meta">
+                        {m.funder_name ? `${m.funder_name} · ` : ""}{formatDeadline(m.deadline)}
+                        {" · "}
+                        <span className={"match-row__status match-row__status--" + m.status}>{m.status}</span>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="dashboard-list__pager">
+              <button type="button" className="btn btn-secondary pager-arrow" disabled={page === 0}
+                aria-label="Previous page" onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                ‹
+              </button>
+              <span>Page {page + 1} of {totalPages}</span>
+              <button type="button" className="btn btn-secondary pager-arrow" disabled={page + 1 >= totalPages}
+                aria-label="Next page" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>
+                ›
+              </button>
+            </div>
+          </div>
+
+          <div className="dashboard-resizer" onMouseDown={startResize} role="separator" aria-orientation="vertical" />
+
+          <div className="dashboard-detail">
+            {selected ? (
+              <>
+                <div className="dashboard-detail__top">
+                  <div className="dashboard-detail__tags">
+                    <FunderTag funderType={selected.funder_type} />
+                    <span className="dashboard-detail__score">Match score: {selected.fit_score}</span>
+                  </div>
+                  <div className="dashboard-detail__status">
+                    <label htmlFor="detail-status">Status</label>
+                    <SelectDropdown
+                      id="detail-status"
+                      value={selected.status}
+                      onChange={(status) => handleStatusChange(selected.id, status)}
+                      options={STATUS_OPTIONS}
+                    />
+                  </div>
+                </div>
+                <h2 className="dashboard-detail__title">{selected.opportunity_title}</h2>
+                <div className="dashboard-detail__meta-row">
+                  {selected.funder_name && <span>{selected.funder_name}</span>}
+                  <span>Deadline: {formatDeadline(selected.deadline)}</span>
+                  <span>Updated {formatUpdated(selected.updated_at)}</span>
+                </div>
+                <p className="dashboard-detail__rationale">{selected.rationale}</p>
+                <div className="dashboard-detail__source">
+                  Source: <a href={selected.source_url} target="_blank" rel="noopener noreferrer">
+                    {sourceLabel(selected.source_url)}
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div className="dashboard-detail__empty">Select a match to see details.</div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

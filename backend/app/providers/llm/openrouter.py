@@ -2,7 +2,7 @@
 import httpx
 
 class OpenRouterProvider:
-    def __init__(self, api_key: str, model: str = "meta-llama/llama-3.1-8b-instruct:free"):
+    def __init__(self, api_key: str, model: str = "nvidia/nemotron-3.5-lightning:free"):
         self.api_key = api_key
         self.model = model
 

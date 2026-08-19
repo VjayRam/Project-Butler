@@ -48,6 +48,7 @@ async def sync_grants_gov(session: AsyncSession, http_client: httpx.AsyncClient)
 
         _, created = await upsert_opportunity(session, _source_url(hit["id"]), {
             "source_type": "structured_feed",
+            "funder_type": "government",
             "funder_name": hit.get("agencyName"),
             "title": hit["title"],
             "description": hit.get("description"),

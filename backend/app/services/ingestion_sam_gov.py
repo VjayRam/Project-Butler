@@ -48,6 +48,7 @@ async def sync_sam_gov(session: AsyncSession, http_client: httpx.AsyncClient) ->
 
         _, created = await upsert_opportunity(session, _source_url(item["programNumber"]), {
             "source_type": "structured_feed",
+            "funder_type": "government",
             "funder_name": item.get("publisherAgency"),
             "title": item["title"],
             "description": item.get("description"),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCitiesForLocation, OTHER_CITY_OPTION } from "../lib/cities";
+import SelectDropdown from "./SelectDropdown";
 
 interface CityFieldProps {
   id?: string;
@@ -48,24 +49,22 @@ export default function CityField({ id, location, value, onChange, required }: C
   }
 
   return (
-    <select
+    <SelectDropdown
       id={id}
+      placeholder="Select city"
       value={value}
-      onChange={(e) => {
-        if (e.target.value === OTHER_CITY_OPTION) {
+      onChange={(next) => {
+        if (next === OTHER_CITY_OPTION) {
           setManualEntry(true);
           onChange("");
         } else {
-          onChange(e.target.value);
+          onChange(next);
         }
       }}
-      required={required}
-    >
-      <option value="" disabled>Select city</option>
-      {cities.map((city) => (
-        <option key={city} value={city}>{city}</option>
-      ))}
-      <option value={OTHER_CITY_OPTION}>Other / not listed</option>
-    </select>
+      options={[
+        ...cities.map((city) => ({ value: city, label: city })),
+        { value: OTHER_CITY_OPTION, label: "Other / not listed" },
+      ]}
+    />
   );
 }
