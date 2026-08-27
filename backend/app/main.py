@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.ngo import router as ngo_router
 from app.api.matches import router as matches_router
+from app.api.google_connection import router as google_connection_router
 from app.config import get_settings
 from app.scheduler import start_scheduler
 
@@ -27,6 +28,7 @@ app.add_middleware(
 
 app.include_router(ngo_router)
 app.include_router(matches_router)
+app.include_router(google_connection_router)
 
 @app.get("/health")
 def health():
