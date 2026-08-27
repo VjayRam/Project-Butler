@@ -10,17 +10,18 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.112.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.26.2"
   },
   "devDependencies": {
+    "@types/node": "22.5.5",
+    "@types/react": "18.3.9",
+    "@types/react-dom": "18.3.0",
     "@vitejs/plugin-react": "4.3.1",
     "typescript": "5.6.2",
     "vite": "5.4.7",
-    "vitest": "2.1.1",
-    "@types/react": "18.3.9",
-    "@types/react-dom": "18.3.0",
-    "@types/node": "22.5.5"
+    "vitest": "2.1.1"
   }
 }
