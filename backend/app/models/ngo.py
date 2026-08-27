@@ -16,6 +16,7 @@ class NgoCluster(Base):
 class NgoMatchingProfile(Base):
     __tablename__ = "ngo_matching_profile"
     ngo_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    auth_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True, nullable=False)
     mission_statement: Mapped[str] = mapped_column(Text, nullable=False)
     cause_area: Mapped[str] = mapped_column(String, nullable=False)
     geography_bucket: Mapped[str] = mapped_column(String, nullable=False)
