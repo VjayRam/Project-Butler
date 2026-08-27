@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     brave_api_key: str | None = None
     sam_gov_api_key: str | None = None
     encryption_key: str
+    supabase_jwt_secret: str
     # Comma-separated list of browser origins allowed to call this API.
     cors_allowed_origins: str = "http://localhost:5173"
 

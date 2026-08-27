@@ -6,6 +6,7 @@ import pytest
 # reads settings at import (CORS origins), so collection needs valid config.
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
 os.environ.setdefault("ENCRYPTION_KEY", "a" * 32)
+os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret")
 
 from app.config import get_settings  # noqa: E402
 
@@ -18,6 +19,7 @@ def _default_settings_env(monkeypatch):
     test module."""
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
     monkeypatch.setenv("ENCRYPTION_KEY", "a" * 32)
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", "test-jwt-secret")
     monkeypatch.setenv("LLM_PROVIDER", "openrouter")
     monkeypatch.setenv("SEARCH_PROVIDER", "tavily")
     monkeypatch.setenv("SAM_GOV_API_KEY", "test-sam-gov-key")
