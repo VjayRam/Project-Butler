@@ -35,5 +35,49 @@ docs/       Design specs and implementation plans
 
 ## Getting Started
 
-Backend and frontend setup instructions will be added here as each is scaffolded
-(see the implementation plan linked above for current status).
+### Backend
+
+```bash
+cd backend
+uv sync                                 # install dependencies
+cp .env.example .env                    # then fill in DATABASE_URL, ENCRYPTION_KEY,
+                                         # SUPABASE_JWT_SECRET, and at least one
+                                         # LLM/search provider key
+uv run uvicorn app.main:app --reload --port 8001
+```
+
+Run the test suite:
+
+```bash
+cd backend
+uv run pytest -v
+```
+
+Run the discovery-engine jobs once manually (structured feed sync, AI research, matching)
+instead of waiting for the daily scheduler:
+
+```bash
+cd backend
+uv run python trigger_jobs.py
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env                    # set VITE_API_URL (e.g. http://localhost:8001)
+                                         # and, once auth is wired up, VITE_SUPABASE_URL
+                                         # + VITE_SUPABASE_ANON_KEY
+npm run dev                             # serves on http://localhost:5173
+```
+
+Run the frontend test suite:
+
+```bash
+cd frontend
+npm test
+```
+
+Note: the frontend expects the backend's CORS_ALLOWED_ORIGINS (backend/.env) to include
+`http://localhost:5173`.
