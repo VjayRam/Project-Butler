@@ -2,9 +2,7 @@
 import { FormEvent, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-
-const GOOGLE_SCOPES =
-  "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/gmail.send";
+import { GOOGLE_SCOPES } from "../lib/googleScopes";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");

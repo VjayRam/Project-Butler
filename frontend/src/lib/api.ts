@@ -1,4 +1,12 @@
+import { supabase } from "./supabaseClient";
+
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export interface NgoOnboardingPayload {
   legal_name: string;
@@ -20,7 +28,7 @@ export interface NgoOnboardingPayload {
 export async function onboardNgo(payload: NgoOnboardingPayload): Promise<{ ngo_id: string }> {
   const resp = await fetch(`${API_BASE}/ngos`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify(payload),
   });
   if (!resp.ok) {
@@ -52,14 +60,22 @@ export interface MatchListResult {
   total: number;
 }
 
-export async function fetchMatches(
-  ngoId: string,
-  options: { sort?: MatchSort; limit?: number; offset?: number; funderType?: FunderType } = {}
-): Promise<MatchListResult> {
-  const { sort = "fit", limit = 15, offset = 0, funderType } = options;
+export async function fetchMatches({
+  sort,
+  limit,
+  offset,
+  funderType,
+}: {
+  sort: MatchSort;
+  limit: number;
+  offset: number;
+  funderType?: FunderType | null;
+}): Promise<MatchListResult> {
   const params = new URLSearchParams({ sort, limit: String(limit), offset: String(offset) });
   if (funderType) params.set("funder_type", funderType);
-  const resp = await fetch(`${API_BASE}/ngos/${ngoId}/matches?${params}`);
+  const resp = await fetch(`${API_BASE}/ngos/me/matches?${params}`, {
+    headers: await authHeaders(),
+  });
   if (!resp.ok) {
     throw new Error(`Failed to fetch matches: ${resp.status}`);
   }
@@ -69,10 +85,25 @@ export async function fetchMatches(
 export async function updateMatchStatus(matchId: string, status: string): Promise<void> {
   const resp = await fetch(`${API_BASE}/matches/${matchId}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ status }),
   });
   if (!resp.ok) {
     throw new Error(`Failed to update match: ${resp.status}`);
+  }
+}
+
+export async function postGoogleConnection(payload: {
+  access_token: string;
+  refresh_token: string | null;
+  scopes: string;
+}): Promise<void> {
+  const resp = await fetch(`${API_BASE}/ngos/me/google-connection`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to store Google connection: ${resp.status}`);
   }
 }

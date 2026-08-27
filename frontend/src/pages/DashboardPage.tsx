@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { fetchMatches, updateMatchStatus, FunderType, MatchDto, MatchSort } from "../lib/api";
 import DotMatrixLoader from "../components/DotMatrixLoader";
 import SelectDropdown from "../components/SelectDropdown";
@@ -56,8 +55,6 @@ function FunderTag({ funderType }: { funderType: FunderType | null }) {
 }
 
 export default function DashboardPage() {
-  const [searchParams] = useSearchParams();
-  const ngoId = searchParams.get("ngoId");
   const [matches, setMatches] = useState<MatchDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -71,12 +68,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setPage(0);
-  }, [sortBy, funderFilter, ngoId]);
+  }, [sortBy, funderFilter]);
 
   useEffect(() => {
-    if (!ngoId) return;
     setLoading(true);
-    fetchMatches(ngoId, {
+    fetchMatches({
       sort: sortBy,
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
@@ -88,7 +84,7 @@ export default function DashboardPage() {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [ngoId, sortBy, funderFilter, page]);
+  }, [sortBy, funderFilter, page]);
 
   useEffect(() => {
     if (matches.length === 0) {
@@ -125,14 +121,6 @@ export default function DashboardPage() {
   async function handleStatusChange(matchId: string, status: string) {
     await updateMatchStatus(matchId, status);
     setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, status } : m)));
-  }
-
-  if (!ngoId) {
-    return (
-      <div className="page">
-        <div className="card"><p className="alert" role="alert">Missing ngoId query param.</p></div>
-      </div>
-    );
   }
 
   if (error) {

@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { onboardNgo } from "../lib/api";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { onboardNgo, postGoogleConnection } from "../lib/api";
+import { supabase } from "../lib/supabaseClient";
+import { GOOGLE_SCOPES } from "../lib/googleScopes";
 import FilterSelect from "../components/FilterSelect";
 import BudgetRangeSlider from "../components/BudgetRangeSlider";
 import CityField from "../components/CityField";
@@ -35,15 +37,28 @@ function formatEin(raw: string): string {
 }
 
 export default function OnboardingPage() {
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     legal_name: "", mission_statement: "", cause_area: "", geography_bucket: "",
     org_type: "", budget_range: "", org_size_bucket: "",
     ein: "", website: "",
     address_line1: "", address_line2: "", city: "", zipcode: "",
   });
-  const [ngoId, setNgoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session;
+      if (session?.provider_token) {
+        postGoogleConnection({
+          access_token: session.provider_token,
+          refresh_token: session.provider_refresh_token ?? null,
+          scopes: GOOGLE_SCOPES,
+        }).catch((err) => console.error("Failed to store Google connection", err));
+      }
+    });
+  }, []);
 
   const einValid = form.ein === "" || EIN_PATTERN.test(form.ein);
   const locationLabel = US_STATE_LOCATIONS.find((o) => o.value === form.geography_bucket)?.label;
@@ -75,7 +90,7 @@ export default function OnboardingPage() {
 
     setSubmitting(true);
     try {
-      const result = await onboardNgo({
+      await onboardNgo({
         legal_name: form.legal_name,
         mission_statement: form.mission_statement,
         cause_area: form.cause_area,
@@ -87,37 +102,12 @@ export default function OnboardingPage() {
         website: form.website || undefined,
         address,
       });
-      setNgoId(result.ngo_id);
+      navigate("/dashboard");
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setSubmitting(false);
     }
-  }
-
-  if (ngoId) {
-    return (
-      <div className="page">
-        <div className="card success-card">
-          <div className="success-icon">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M4 12.5L9.5 18L20 6" stroke="currentColor" strokeWidth="2.5"
-                strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h1 className="page__title">You're onboarded</h1>
-          <p className="page__subtitle">
-            We'll start clustering and matching your NGO against grants and sponsorships.
-          </p>
-          <div className="ngo-id">{ngoId}</div>
-          <p style={{ marginTop: "1.5rem" }}>
-            <Link className="btn btn-primary" to={`/dashboard?ngoId=${ngoId}`}>
-              View your matches
-            </Link>
-          </p>
-        </div>
-      </div>
-    );
   }
 
   return (
