@@ -1,7 +1,8 @@
 # backend/tests/test_api_google_connection.py
 import uuid
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock, patch
 from httpx import AsyncClient, ASGITransport
 from app.main import app
 
@@ -59,3 +60,59 @@ async def test_connect_google_encrypts_tokens_before_storing(monkeypatch):
     assert saved["ngo_id"] == ngo_id
     assert saved["access_token"] == PAYLOAD["access_token"]
     assert saved["scopes"] == PAYLOAD["scopes"]
+
+@pytest.mark.asyncio
+async def test_store_google_connection_encrypts_tokens_via_encrypt_field(monkeypatch):
+    """Verify that store_google_connection directly calls encrypt_field on tokens
+    and persists encrypted bytes (not plaintext) to the database."""
+    from app.api import google_connection as gc_module
+    from app.crypto import encrypt_field as real_encrypt_field
+
+    ngo_id = uuid.uuid4()
+    access_token = "ya29.test-access-token"
+    refresh_token = "1//test-refresh-token"
+    scopes = "https://www.googleapis.com/auth/drive.readonly"
+
+    # Mock session
+    session = MagicMock()
+    session.merge = AsyncMock()
+    session.commit = AsyncMock()
+
+    @asynccontextmanager
+    async def fake_get_session():
+        yield session
+
+    # Spy on encrypt_field to verify it's called and capture calls
+    encrypt_calls = []
+    original_encrypt = real_encrypt_field
+
+    def tracking_encrypt(plaintext: str) -> bytes:
+        encrypt_calls.append(plaintext)
+        return original_encrypt(plaintext)
+
+    monkeypatch.setattr(gc_module, "get_session", fake_get_session)
+    monkeypatch.setattr(gc_module, "encrypt_field", tracking_encrypt)
+
+    # Call the function directly
+    await gc_module.store_google_connection(ngo_id, access_token, refresh_token, scopes)
+
+    # Verify encrypt_field was called with plaintext tokens
+    assert access_token in encrypt_calls, f"encrypt_field not called with access_token. Calls: {encrypt_calls}"
+    assert refresh_token in encrypt_calls, f"encrypt_field not called with refresh_token. Calls: {encrypt_calls}"
+
+    # Verify session.merge was called with a NgoGoogleConnection object
+    assert session.merge.called, "session.merge was not called"
+    connection = session.merge.call_args[0][0]
+
+    # Verify the object has encrypted bytes (not plaintext)
+    assert connection.access_token_enc != access_token.encode(), \
+        "access_token_enc should be encrypted bytes, not plaintext"
+    assert isinstance(connection.access_token_enc, bytes), \
+        "access_token_enc should be bytes"
+    assert connection.refresh_token_enc != refresh_token.encode(), \
+        "refresh_token_enc should be encrypted bytes, not plaintext"
+    assert isinstance(connection.refresh_token_enc, bytes), \
+        "refresh_token_enc should be bytes"
+
+    # Verify commit was called
+    assert session.commit.called, "session.commit was not called"
