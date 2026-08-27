@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import DashboardPage from "./pages/DashboardPage";
+import SignupPage from "./pages/SignupPage";
 
 function AppShell() {
   return (
@@ -19,6 +20,7 @@ function AppShell() {
       <main className="app-main">
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/signup" element={<SignupPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
