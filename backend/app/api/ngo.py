@@ -1,6 +1,7 @@
 # backend/app/api/ngo.py
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.auth import get_current_user_id
 from app.db import get_session
 from app.crypto import encrypt_field, hash_field
 from app.models.ngo import NgoIdentity, NgoMatchingProfile
@@ -10,9 +11,10 @@ from app.services.matching import embed_text
 
 router = APIRouter(prefix="/ngos", tags=["ngo"])
 
-async def create_ngo(payload: NgoOnboardingRequest) -> uuid.UUID:
+async def create_ngo(payload: NgoOnboardingRequest, auth_user_id: uuid.UUID) -> uuid.UUID:
     async with get_session() as session:
         profile = NgoMatchingProfile(
+            auth_user_id=auth_user_id,
             mission_statement=payload.mission_statement,
             cause_area=payload.cause_area,
             geography_bucket=payload.geography_bucket,
@@ -42,6 +44,9 @@ async def create_ngo(payload: NgoOnboardingRequest) -> uuid.UUID:
         return profile.ngo_id
 
 @router.post("", response_model=NgoOnboardingResponse, status_code=201)
-async def onboard_ngo(payload: NgoOnboardingRequest) -> NgoOnboardingResponse:
-    ngo_id = await create_ngo(payload)
+async def onboard_ngo(
+    payload: NgoOnboardingRequest,
+    auth_user_id: uuid.UUID = Depends(get_current_user_id),
+) -> NgoOnboardingResponse:
+    ngo_id = await create_ngo(payload, auth_user_id)
     return NgoOnboardingResponse(ngo_id=ngo_id)
