@@ -1,11 +1,13 @@
 # backend/app/api/matches.py
 import uuid
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
+from app.auth import get_current_user_id
 from app.db import get_session
 from app.models.match import Match
 from app.models.opportunity import Opportunity
 from app.schemas.match import FunderType, MatchListResponse, MatchResponse, MatchSort, MatchStatusUpdateRequest
+from app.services.ngo_lookup import get_ngo_id_for_auth_user
 
 router = APIRouter(tags=["matches"])
 
@@ -61,6 +63,11 @@ async def list_matches_for_ngo(
         ]
         return items, total or 0
 
+async def get_match_owner_ngo_id(match_id: uuid.UUID) -> uuid.UUID | None:
+    async with get_session() as session:
+        result = await session.execute(select(Match.ngo_id).where(Match.id == match_id))
+        return result.scalar_one_or_none()
+
 async def update_match_status(match_id: uuid.UUID, status: str) -> bool:
     async with get_session() as session:
         result = await session.execute(select(Match).where(Match.id == match_id))
@@ -71,22 +78,38 @@ async def update_match_status(match_id: uuid.UUID, status: str) -> bool:
         await session.commit()
         return True
 
-@router.get("/ngos/{ngo_id}/matches", response_model=MatchListResponse)
-async def get_matches(
-    ngo_id: uuid.UUID,
+@router.get("/ngos/me/matches", response_model=MatchListResponse)
+async def get_my_matches(
     sort: MatchSort = "fit",
     limit: int = Query(default=15, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     funder_type: FunderType | None = None,
+    auth_user_id: uuid.UUID = Depends(get_current_user_id),
 ) -> MatchListResponse:
+    async with get_session() as session:
+        ngo_id = await get_ngo_id_for_auth_user(session, auth_user_id)
+    if ngo_id is None:
+        raise HTTPException(status_code=404, detail="No NGO profile for this account")
+
     items, total = await list_matches_for_ngo(
         ngo_id, sort=sort, limit=limit, offset=offset, funder_type=funder_type
     )
     return MatchListResponse(items=[MatchResponse.model_validate(m) for m in items], total=total)
 
 @router.patch("/matches/{match_id}")
-async def patch_match(match_id: uuid.UUID, payload: MatchStatusUpdateRequest) -> dict:
-    updated = await update_match_status(match_id, payload.status)
-    if not updated:
+async def patch_match(
+    match_id: uuid.UUID,
+    payload: MatchStatusUpdateRequest,
+    auth_user_id: uuid.UUID = Depends(get_current_user_id),
+) -> dict:
+    async with get_session() as session:
+        caller_ngo_id = await get_ngo_id_for_auth_user(session, auth_user_id)
+    if caller_ngo_id is None:
+        raise HTTPException(status_code=404, detail="No NGO profile for this account")
+
+    owner_ngo_id = await get_match_owner_ngo_id(match_id)
+    if owner_ngo_id is None or owner_ngo_id != caller_ngo_id:
         raise HTTPException(status_code=404, detail="Match not found")
+
+    await update_match_status(match_id, payload.status)
     return {"ok": True}
