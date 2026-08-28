@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     sam_gov_api_key: str | None = None
     encryption_key: str
     supabase_jwt_secret: str
+    # Project URL (e.g. https://<ref>.supabase.co), used to fetch the public
+    # JWKS for verifying tokens signed with Supabase's newer asymmetric JWT
+    # Signing Keys (as opposed to the legacy shared HS256 secret above).
+    supabase_url: str | None = None
     # Comma-separated list of browser origins allowed to call this API.
     cors_allowed_origins: str = "http://localhost:5173"
 
