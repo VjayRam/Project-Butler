@@ -105,6 +105,7 @@ async def update_ngo_profile(ngo_id: uuid.UUID, payload: NgoProfileUpdateRequest
         profile.mission_statement = payload.mission_statement
         profile.cause_area = payload.cause_area
         profile.geography_bucket = payload.geography_bucket
+        profile.cluster_id = await assign_cluster(session, payload.cause_area, payload.geography_bucket)
         profile.org_type = payload.org_type
         profile.budget_range = payload.budget_range
         profile.org_size_bucket = payload.org_size_bucket

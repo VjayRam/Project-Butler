@@ -298,6 +298,7 @@ async def test_update_ngo_profile_re_encrypts_and_refreshes_embedding(monkeypatc
         yield session
 
     monkeypatch.setattr(ngo_module, "get_session", fake_get_session)
+    monkeypatch.setattr(ngo_module, "assign_cluster", AsyncMock(return_value="cluster-1"))
 
     payload = NgoProfileUpdateRequest(
         legal_name="New Name",
@@ -314,6 +315,7 @@ async def test_update_ngo_profile_re_encrypts_and_refreshes_embedding(monkeypatc
 
     assert profile.mission_statement == "New mission statement."
     assert profile.cause_area == "education"
+    assert profile.cluster_id == "cluster-1"
     assert any(v != 0.0 for v in profile.profile_embedding)
     from app.crypto import decrypt_field
     assert decrypt_field(identity.legal_name_enc) == "New Name"
@@ -360,6 +362,7 @@ async def test_update_ngo_profile_rehashes_ein_when_provided(monkeypatch):
         yield session
 
     monkeypatch.setattr(ngo_module, "get_session", fake_get_session)
+    monkeypatch.setattr(ngo_module, "assign_cluster", AsyncMock(return_value="cluster-1"))
 
     payload = NgoProfileUpdateRequest(
         legal_name="Acme",
