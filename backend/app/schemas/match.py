@@ -23,6 +23,7 @@ class MatchResponse(BaseModel):
     funder_name: str | None = None
     funder_type: str | None = None
     source_url: str
+    source_type: str
     deadline: date | None = None
     updated_at: datetime
 

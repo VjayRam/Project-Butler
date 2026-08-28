@@ -57,6 +57,7 @@ export interface MatchDto {
   funder_name: string | null;
   funder_type: FunderType | null;
   source_url: string;
+  source_type: string;
   deadline: string | null;
   updated_at: string;
 }

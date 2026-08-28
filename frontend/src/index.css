@@ -749,6 +749,28 @@ select:hover:not(:focus, :disabled) {
   text-decoration: underline;
 }
 
+.source-type-tag {
+  display: block;
+  width: fit-content;
+  margin-top: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.source-type-tag--feed {
+  background: var(--color-success-tint);
+  color: var(--color-success);
+}
+
+.source-type-tag--ai {
+  background: var(--color-surface-strong);
+  color: var(--color-text-muted);
+}
+
 .empty-state--inline {
   flex: 1;
   display: flex;

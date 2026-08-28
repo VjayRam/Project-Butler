@@ -51,7 +51,7 @@ async def test_get_me_matches_returns_ranked_results_for_resolved_ngo(monkeypatc
         "rationale": "Great fit", "status": "new", "updated_at": datetime.now(timezone.utc),
         "opportunity_title": "Water Access Grant", "funder_name": "Example Fund",
         "funder_type": "corporate", "source_url": "https://example.org/grant",
-        "deadline": date(2026, 12, 1),
+        "deadline": date(2026, 12, 1), "source_type": "ai_research",
     }
     monkeypatch.setattr(matches_module, "get_ngo_id_for_auth_user", AsyncMock(return_value=ngo_id))
     list_fn = AsyncMock(return_value=([match_row], 42))
@@ -74,6 +74,7 @@ async def test_get_me_matches_returns_ranked_results_for_resolved_ngo(monkeypatc
     assert body["items"][0]["deadline"] == "2026-12-01"
     assert body["items"][0]["funder_type"] == "corporate"
     assert body["items"][0]["source_url"] == "https://example.org/grant"
+    assert body["items"][0]["source_type"] == "ai_research"
     list_fn.assert_awaited_once_with(
         ngo_id, sort="deadline", limit=15, offset=15, funder_type="government"
     )

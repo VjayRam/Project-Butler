@@ -57,6 +57,7 @@ async def list_matches_for_ngo(
                 "funder_name": opportunity.funder_name,
                 "funder_type": opportunity.funder_type,
                 "source_url": opportunity.source_url,
+                "source_type": opportunity.source_type,
                 "deadline": opportunity.deadline,
             }
             for match, opportunity in result.all()

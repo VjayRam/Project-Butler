@@ -49,6 +49,19 @@ function sourceLabel(sourceUrl: string): string {
   }
 }
 
+const SOURCE_TYPE_LABELS: Record<string, string> = {
+  structured_feed: "Verified feed",
+  ai_research: "AI-discovered",
+};
+
+function SourceTypeTag({ sourceType }: { sourceType: string }) {
+  return (
+    <span className={"source-type-tag" + (sourceType === "structured_feed" ? " source-type-tag--feed" : " source-type-tag--ai")}>
+      {SOURCE_TYPE_LABELS[sourceType] ?? sourceType}
+    </span>
+  );
+}
+
 function FunderTag({ funderType }: { funderType: FunderType | null }) {
   return (
     <span className={"funder-tag" + (funderType ? ` funder-tag--${funderType}` : " funder-tag--unknown")}>
@@ -276,6 +289,7 @@ export default function DashboardPage() {
                   Source: <a href={selected.source_url} target="_blank" rel="noopener noreferrer">
                     {sourceLabel(selected.source_url)}
                   </a>
+                  <SourceTypeTag sourceType={selected.source_type} />
                 </div>
               </>
             ) : (
