@@ -232,17 +232,17 @@ body {
   border-radius: var(--radius-sm);
   background: none;
   border: none;
-  color: var(--color-text-muted);
+  color: var(--color-primary);
   font-family: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-smooth), color var(--duration-fast) var(--ease-smooth);
 }
 
 .app-header__back:hover {
-  background: var(--color-surface-strong);
-  color: var(--color-text);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-active);
 }
 
 .app-header__logout {

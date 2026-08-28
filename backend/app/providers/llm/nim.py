@@ -2,7 +2,7 @@
 import httpx
 
 class NimProvider:
-    def __init__(self, api_key: str, model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"):
+    def __init__(self, api_key: str, model: str = "nvidia/nemotron-3-nano-30b-a3b"):
         self.api_key = api_key
         self.model = model
 

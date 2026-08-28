@@ -23,7 +23,7 @@ function BackLink() {
 
   return (
     <button type="button" className="app-header__back" onClick={handleBack}>
-      ← Back
+      Back
     </button>
   );
 }
