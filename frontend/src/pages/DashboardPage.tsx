@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchMatches, updateMatchStatus, postGoogleConnection, FunderType, MatchDto, MatchSort } from "../lib/api";
+import { useNavigate } from "react-router-dom";
+import { fetchMatches, updateMatchStatus, postGoogleConnection, ApiError, FunderType, MatchDto, MatchSort } from "../lib/api";
 import { supabase } from "../lib/supabaseClient";
 import { GOOGLE_SCOPES } from "../lib/googleScopes";
 import DotMatrixLoader from "../components/DotMatrixLoader";
@@ -57,6 +58,7 @@ function FunderTag({ funderType }: { funderType: FunderType | null }) {
 }
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const [matches, setMatches] = useState<MatchDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -97,8 +99,17 @@ export default function DashboardPage() {
         setMatches(items);
         setTotal(t);
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) {
+          // No NGO profile for this account yet -- send them to finish
+          // onboarding instead of showing a raw fetch error.
+          navigate("/onboarding");
+          return;
+        }
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy, funderFilter, page]);
 
   useEffect(() => {

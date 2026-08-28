@@ -2,6 +2,14 @@ import { supabase } from "./supabaseClient";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -77,7 +85,7 @@ export async function fetchMatches({
     headers: await authHeaders(),
   });
   if (!resp.ok) {
-    throw new Error(`Failed to fetch matches: ${resp.status}`);
+    throw new ApiError(`Failed to fetch matches: ${resp.status}`, resp.status);
   }
   return resp.json();
 }
