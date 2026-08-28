@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -6,8 +6,18 @@ import SignupPage from "./pages/SignupPage";
 import LoginPage from "./pages/LoginPage";
 import SettingsPage from "./pages/SettingsPage";
 import RequireAuth from "./components/RequireAuth";
+import { useSession } from "./lib/useSession";
+import { supabase } from "./lib/supabaseClient";
 
 function AppShell() {
+  const { session, loading } = useSession();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    navigate("/");
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -16,9 +26,20 @@ function AppShell() {
           Butler
         </Link>
         <nav className="app-header__nav">
-          <Link to="/onboarding">Onboarding</Link>
-          <Link to="/dashboard">Dashboard</Link>
-          <Link to="/settings">Settings</Link>
+          {loading ? null : session ? (
+            <>
+              <Link to="/dashboard">Dashboard</Link>
+              <Link to="/settings">Settings</Link>
+              <button type="button" className="app-header__logout" onClick={handleLogout}>
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">Log in</Link>
+              <Link to="/signup" className="btn btn-primary btn-sm">Sign up</Link>
+            </>
+          )}
         </nav>
       </header>
       <main className="app-main">

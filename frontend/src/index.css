@@ -224,6 +224,34 @@ body {
   color: var(--color-text);
 }
 
+.app-header__nav .btn {
+  padding: 0.5rem 1rem;
+  height: 34px;
+}
+
+.app-header__nav .btn:hover {
+  background: var(--color-primary-active);
+  color: white;
+}
+
+.app-header__logout {
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-smooth), color var(--duration-fast) var(--ease-smooth);
+}
+
+.app-header__logout:hover {
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+}
+
 .app-main {
   flex: 1;
   display: flex;
@@ -1414,6 +1442,34 @@ select:hover:not(:focus, :disabled) {
 
 /* ---------- Auth pages (login/signup) ---------- */
 
+.auth-shell {
+  position: relative;
+  width: 100%;
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.auth-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--color-border-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border-soft) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, black 25%, transparent 80%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, black 25%, transparent 80%);
+  pointer-events: none;
+}
+
+.auth-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
 .auth-page {
   width: 100%;
   max-width: 400px;
@@ -1427,6 +1483,57 @@ select:hover:not(:focus, :disabled) {
   border-radius: var(--radius-md);
   box-shadow: 0 2px 3px -1px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.45);
   animation: fade-slide-up var(--duration-slow) var(--ease-smooth) both;
+}
+
+.auth-help {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+/* Edge/Windows adds its own built-in password-reveal + clear icons inside
+   type="password" inputs, which visually collide with our custom toggle. */
+.password-field input::-ms-reveal,
+.password-field input::-ms-clear {
+  display: none;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 0.35rem;
+  color: var(--color-text-faint);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.password-toggle:hover {
+  color: var(--color-text);
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 
 .auth-page h1 {

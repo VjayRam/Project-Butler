@@ -32,7 +32,7 @@ export default function LandingPage() {
           and more time applying.
         </p>
         <div className="landing__cta-row">
-          <Link to="/onboarding" className="btn btn-primary">Get started</Link>
+          <Link to="/signup" className="btn btn-primary">Get started</Link>
           <a href="#how-it-works" className="landing__link">See how it works ↓</a>
         </div>
       </section>
@@ -58,7 +58,7 @@ export default function LandingPage() {
 
       <section className="cta-band">
         <h2 className="cta-band__title">Ready to see your matches?</h2>
-        <Link to="/onboarding" className="btn btn-primary">Get started — it's free</Link>
+        <Link to="/signup" className="btn btn-primary">Get started — it's free</Link>
       </section>
     </div>
   );

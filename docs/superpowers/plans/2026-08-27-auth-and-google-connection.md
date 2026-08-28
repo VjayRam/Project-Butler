@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `ngo_identity` (decrypted PII) must never be sent to an LLM call — not touched by this plan, but every new endpoint must keep respecting the existing split (Phase 1 invariant).
-- OAuth scopes requested are exactly Drive-readonly (`https://www.googleapis.com/auth/drive.readonly`) + Gmail-send (`https://www.googleapis.com/auth/gmail.send`) — no broader scopes.
+- OAuth scopes requested are exactly Drive-readonly (`https://www.googleapis.com/auth/drive.readonly`) + Gmail-modify (`https://www.googleapis.com/auth/gmail.modify`) — no broader scopes. (Updated post-implementation from Gmail-send to Gmail-modify: the drafting flow needs to create/save Gmail drafts before the user approves sending, not just fire-and-forget send. `frontend/src/lib/googleScopes.ts` is the single source of truth for the actual scope string; the historical task bodies below still show `gmail.send` as written at plan time.)
 - Google tokens are stored encrypted (`encrypt_field`/`decrypt_field` from `app/crypto.py`), same mechanism as `ngo_identity` fields.
 - Every new/modified endpoint that returns or mutates NGO-scoped data must verify the requesting user owns that NGO (no IDOR) — this plan removes the old unauthenticated `/ngos/{ngo_id}/matches` path entirely in favor of `/ngos/me/...` derived from the verified JWT.
 - Follow existing patterns: async SQLAlchemy via `get_session()`, Pydantic schemas per resource, hand-written SQL migrations numbered sequentially in `backend/db/migrations/`, pytest + `pytest-asyncio` + `httpx.AsyncClient`/`ASGITransport` for API tests, `unittest.mock.AsyncMock`/`MagicMock` for session mocking (see `tests/test_api_ngo.py`).

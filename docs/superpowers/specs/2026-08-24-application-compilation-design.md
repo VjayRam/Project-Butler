@@ -63,7 +63,9 @@ New tables, alongside Phase 1's `ngo_identity`, `ngo_matching_profile`, `opportu
 
 ## Google Integration
 
-**OAuth scopes**: Drive readonly + Gmail send.
+**OAuth scopes**: Drive readonly + Gmail modify (not Gmail send-only — the drafting flow needs
+to create/save Gmail drafts before the user approves and sends them, not just fire-and-forget
+send).
 
 **Two entry points**, both converging on the same `ngo_google_connection` record:
 - **Sign-up flow**: "Continue with Google" alongside email/password signup. Choosing Google
@@ -77,7 +79,7 @@ New tables, alongside Phase 1's `ngo_identity`, `ngo_matching_profile`, `opportu
 Downstream code only checks "does `ngo_google_connection` exist for this NGO," regardless of
 which flow created it. Google connection is optional at onboarding; fund selection is never
 blocked by its absence. It becomes required at two points: entering `gathering_requirements`
-(needs Drive search) and submission via the email path (needs Gmail send) — both prompt to
+(needs Drive search) and submission via the email path (needs Gmail modify) — both prompt to
 connect if missing.
 
 ## Data Flow

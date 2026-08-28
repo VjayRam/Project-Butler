@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchMatches, updateMatchStatus, FunderType, MatchDto, MatchSort } from "../lib/api";
+import { fetchMatches, updateMatchStatus, postGoogleConnection, FunderType, MatchDto, MatchSort } from "../lib/api";
+import { supabase } from "../lib/supabaseClient";
+import { GOOGLE_SCOPES } from "../lib/googleScopes";
 import DotMatrixLoader from "../components/DotMatrixLoader";
 import SelectDropdown from "../components/SelectDropdown";
 
@@ -65,6 +67,19 @@ export default function DashboardPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listWidth, setListWidth] = useState(DEFAULT_LIST_WIDTH);
   const draggingRef = useRef(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session;
+      if (session?.provider_token) {
+        postGoogleConnection({
+          access_token: session.provider_token,
+          refresh_token: session.provider_refresh_token ?? null,
+          scopes: GOOGLE_SCOPES,
+        }).catch((err) => console.error("Failed to store Google connection", err));
+      }
+    });
+  }, []);
 
   useEffect(() => {
     setPage(0);
