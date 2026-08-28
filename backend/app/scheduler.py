@@ -14,8 +14,22 @@ from app.providers.search.factory import get_search_provider
 
 logger = logging.getLogger(__name__)
 
-async def _fetch_all_clusters(session) -> list[NgoCluster]:
-    result = await session.execute(select(NgoCluster))
+async def _fetch_active_clusters(session) -> list[NgoCluster]:
+    """Only clusters at least one current NGO is actually assigned to.
+
+    `ngo_clusters` rows are never deleted (clusters are shared, dedup'd by
+    cause_area+geography), so a cluster whose only NGO was later removed --
+    or that was created and then abandoned -- would otherwise get researched
+    forever with no NGO to ever match against. This keeps AI research scoped
+    to the cause areas/geographies real, current NGOs actually have.
+    """
+    result = await session.execute(
+        select(NgoCluster).where(
+            select(NgoMatchingProfile.ngo_id)
+            .where(NgoMatchingProfile.cluster_id == NgoCluster.id)
+            .exists()
+        )
+    )
     return list(result.scalars().all())
 
 async def _fetch_all_ngo_profiles(session) -> list[NgoMatchingProfile]:
@@ -47,7 +61,7 @@ async def run_cluster_research_job() -> dict:
     search_provider = get_search_provider()
     llm_provider = get_llm_provider()
     async with get_session() as session:
-        clusters = await _fetch_all_clusters(session)
+        clusters = await _fetch_active_clusters(session)
 
     for cluster in clusters:
         try:

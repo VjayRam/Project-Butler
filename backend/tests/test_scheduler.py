@@ -48,7 +48,7 @@ async def test_run_cluster_research_job_isolates_per_cluster_failure(monkeypatch
     clusters = [MagicMock(id="c1"), MagicMock(id="c2")]
     factory = _SessionFactory()
     with patch("app.scheduler.get_session", factory), \
-         patch("app.scheduler._fetch_all_clusters", AsyncMock(return_value=clusters)):
+         patch("app.scheduler._fetch_active_clusters", AsyncMock(return_value=clusters)):
         monkeypatch.setattr(
             "app.scheduler.run_cluster_research",
             AsyncMock(side_effect=[Exception("network down"), 5]),
@@ -102,7 +102,7 @@ async def test_failing_unit_session_is_never_reused_by_later_units(monkeypatch):
         return 1
 
     with patch("app.scheduler.get_session", factory), \
-         patch("app.scheduler._fetch_all_clusters", AsyncMock(return_value=clusters)):
+         patch("app.scheduler._fetch_active_clusters", AsyncMock(return_value=clusters)):
         monkeypatch.setattr("app.scheduler.run_cluster_research", research)
         summary = await run_cluster_research_job()
 
