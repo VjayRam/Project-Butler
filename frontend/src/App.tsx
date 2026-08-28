@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -10,13 +10,30 @@ import { useSession } from "./lib/useSession";
 import { supabase } from "./lib/supabaseClient";
 import logoIcon from "./assets/logo-icon.png";
 
+function BackLink() {
+  const navigate = useNavigate();
+
+  function handleBack() {
+    if (window.history.length > 2) {
+      navigate(-1);
+    } else {
+      navigate("/dashboard");
+    }
+  }
+
+  return (
+    <button type="button" className="app-header__back" onClick={handleBack}>
+      ← Back
+    </button>
+  );
+}
+
 function AppShell() {
   const { session, loading } = useSession();
-  const navigate = useNavigate();
+  const location = useLocation();
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    navigate("/");
   }
 
   return (
@@ -28,13 +45,18 @@ function AppShell() {
         </Link>
         <nav className="app-header__nav">
           {loading ? null : session ? (
-            <>
-              <Link to="/dashboard">Dashboard</Link>
+            location.pathname === "/" ? (
+              <>
+                <Link to="/dashboard">Dashboard</Link>
+                <button type="button" className="app-header__logout" onClick={handleLogout}>
+                  Log out
+                </button>
+              </>
+            ) : location.pathname === "/settings" ? (
+              <BackLink />
+            ) : (
               <Link to="/settings">Settings</Link>
-              <button type="button" className="app-header__logout" onClick={handleLogout}>
-                Log out
-              </button>
-            </>
+            )
           ) : (
             <>
               <Link to="/login">Log in</Link>

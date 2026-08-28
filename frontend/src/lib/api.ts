@@ -131,3 +131,58 @@ export async function fetchGoogleConnectionStatus(): Promise<GoogleConnectionSta
   }
   return resp.json();
 }
+
+export interface NgoProfile {
+  legal_name: string;
+  has_ein: boolean;
+  address: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  exact_budget: string | null;
+  website: string | null;
+  mission_statement: string;
+  cause_area: string;
+  geography_bucket: string;
+  org_type: string;
+  budget_range: string;
+  org_size_bucket: string;
+  past_grants: string | null;
+}
+
+export interface NgoProfileUpdatePayload {
+  legal_name: string;
+  ein?: string;
+  address?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  exact_budget?: string;
+  website?: string;
+  mission_statement: string;
+  cause_area: string;
+  geography_bucket: string;
+  org_type: string;
+  budget_range: string;
+  org_size_bucket: string;
+  past_grants?: string;
+}
+
+export async function fetchNgoProfile(): Promise<NgoProfile> {
+  const resp = await fetch(`${API_BASE}/ngos/me/profile`, {
+    headers: await authHeaders(),
+  });
+  if (!resp.ok) {
+    throw new ApiError(`Failed to fetch profile: ${resp.status}`, resp.status);
+  }
+  return resp.json();
+}
+
+export async function updateNgoProfile(payload: NgoProfileUpdatePayload): Promise<void> {
+  const resp = await fetch(`${API_BASE}/ngos/me/profile`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    throw new ApiError(`Failed to update profile: ${resp.status}`, resp.status);
+  }
+}

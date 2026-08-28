@@ -227,6 +227,24 @@ body {
   color: white;
 }
 
+.app-header__back {
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-smooth), color var(--duration-fast) var(--ease-smooth);
+}
+
+.app-header__back:hover {
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+}
+
 .app-header__logout {
   padding: 0.5rem 0.9rem;
   border-radius: var(--radius-sm);
@@ -1535,6 +1553,9 @@ select:hover:not(:focus, :disabled) {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
   animation: fade-slide-up var(--duration-slow) var(--ease-smooth) both;
 }
 
@@ -1542,7 +1563,7 @@ select:hover:not(:focus, :disabled) {
   font-size: 1.75rem;
   font-weight: 400;
   letter-spacing: -0.02em;
-  margin: 0 0 2rem;
+  margin: 0;
   color: var(--color-text);
 }
 
@@ -1583,6 +1604,70 @@ select:hover:not(:focus, :disabled) {
   border-radius: 50%;
   background: var(--color-success);
   flex-shrink: 0;
+}
+
+.profile-saved {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-success);
+}
+
+.profile-review__list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.profile-review__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+}
+
+.profile-review__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.profile-review__diff {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.profile-review__from {
+  color: var(--color-text-faint);
+  text-decoration: line-through;
+}
+
+.profile-review__arrow {
+  color: var(--color-text-faint);
+}
+
+.profile-review__to {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.profile-review__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.profile-review__actions .btn {
+  flex: 1;
 }
 
 .auth-page__mark {
