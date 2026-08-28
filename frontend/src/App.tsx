@@ -8,6 +8,7 @@ import SettingsPage from "./pages/SettingsPage";
 import RequireAuth from "./components/RequireAuth";
 import { useSession } from "./lib/useSession";
 import { supabase } from "./lib/supabaseClient";
+import logoIcon from "./assets/logo-icon.png";
 
 function AppShell() {
   const { session, loading } = useSession();
@@ -22,7 +23,7 @@ function AppShell() {
     <div className="app-shell">
       <header className="app-header">
         <Link to="/" className="app-header__brand">
-          <span className="app-header__mark">B</span>
+          <img src={logoIcon} className="app-header__mark" alt="" />
           Butler
         </Link>
         <nav className="app-header__nav">

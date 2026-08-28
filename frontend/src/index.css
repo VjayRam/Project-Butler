@@ -187,16 +187,9 @@ body {
 }
 
 .app-header__mark {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 600;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
   transition: transform var(--duration-base) var(--ease-spring);
 }
 
@@ -1590,6 +1583,14 @@ select:hover:not(:focus, :disabled) {
   border-radius: 50%;
   background: var(--color-success);
   flex-shrink: 0;
+}
+
+.auth-page__mark {
+  display: block;
+  width: 44px;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
 }
 
 .auth-page h1 {

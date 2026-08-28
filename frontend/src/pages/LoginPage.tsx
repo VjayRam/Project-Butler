@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { GOOGLE_SCOPES } from "../lib/googleScopes";
 import PasswordToggle from "../components/PasswordToggle";
+import logoIcon from "../assets/logo-icon.png";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -48,6 +49,7 @@ export default function LoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-page">
+        <img src={logoIcon} className="auth-page__mark" alt="" />
         <h1>Log in to Butler</h1>
         <button type="button" className="btn btn-google" onClick={handleGoogleLogin}>
           <svg className="btn-google__icon" viewBox="0 0 18 18" aria-hidden="true">

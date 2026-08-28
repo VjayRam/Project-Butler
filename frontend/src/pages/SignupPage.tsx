@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { GOOGLE_SCOPES } from "../lib/googleScopes";
 import PasswordToggle from "../components/PasswordToggle";
+import logoIcon from "../assets/logo-icon.png";
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -61,7 +62,8 @@ export default function SignupPage() {
     return (
       <div className="auth-shell">
         <div className="auth-page">
-            <h1>Check your email</h1>
+          <img src={logoIcon} className="auth-page__mark" alt="" />
+          <h1>Check your email</h1>
           <p className="auth-help">
             We sent a confirmation link to <strong>{email}</strong>. Click it to finish creating
             your account, then come back and log in.
@@ -77,6 +79,7 @@ export default function SignupPage() {
   return (
     <div className="auth-shell">
       <div className="auth-page">
+        <img src={logoIcon} className="auth-page__mark" alt="" />
         <h1>Create your Butler account</h1>
         <button type="button" className="btn btn-google" onClick={handleGoogleSignup}>
           <svg className="btn-google__icon" viewBox="0 0 18 18" aria-hidden="true">
