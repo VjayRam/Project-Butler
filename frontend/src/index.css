@@ -1536,6 +1536,62 @@ select:hover:not(:focus, :disabled) {
   height: 18px;
 }
 
+/* ---------- Settings page ---------- */
+
+.settings-page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  animation: fade-slide-up var(--duration-slow) var(--ease-smooth) both;
+}
+
+.settings-page h1 {
+  font-size: 1.75rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  margin: 0 0 2rem;
+  color: var(--color-text);
+}
+
+.settings-page section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.75rem;
+}
+
+.settings-page h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+  color: var(--color-text);
+}
+
+.settings-page section > p {
+  margin: 0 0 1.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.google-connection-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-success);
+  margin: -0.5rem 0 1.25rem !important;
+}
+
+.google-connection-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-success);
+  flex-shrink: 0;
+}
+
 .auth-page h1 {
   font-size: 1.5rem;
   font-weight: 400;

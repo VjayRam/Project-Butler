@@ -107,3 +107,19 @@ export async function postGoogleConnection(payload: {
     throw new Error(`Failed to store Google connection: ${resp.status}`);
   }
 }
+
+export interface GoogleConnectionStatus {
+  connected: boolean;
+  connected_at: string | null;
+  scopes: string | null;
+}
+
+export async function fetchGoogleConnectionStatus(): Promise<GoogleConnectionStatus> {
+  const resp = await fetch(`${API_BASE}/ngos/me/google-connection`, {
+    headers: await authHeaders(),
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch Google connection status: ${resp.status}`);
+  }
+  return resp.json();
+}

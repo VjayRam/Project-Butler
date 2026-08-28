@@ -116,3 +116,62 @@ async def test_store_google_connection_encrypts_tokens_via_encrypt_field(monkeyp
 
     # Verify commit was called
     assert session.commit.called, "session.commit was not called"
+
+@pytest.mark.asyncio
+async def test_get_google_connection_status_requires_auth():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/ngos/me/google-connection")
+    assert resp.status_code == 401
+
+@pytest.mark.asyncio
+async def test_get_google_connection_status_404_when_no_profile(monkeypatch):
+    from app.api import google_connection as gc_module
+    monkeypatch.setattr(gc_module, "get_ngo_id_for_auth_user", AsyncMock(return_value=None))
+    app.dependency_overrides[gc_module.get_current_user_id] = lambda: uuid.uuid4()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/ngos/me/google-connection", headers={"Authorization": "Bearer fake"})
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 404
+
+@pytest.mark.asyncio
+async def test_get_google_connection_status_not_connected(monkeypatch):
+    from app.api import google_connection as gc_module
+    ngo_id = uuid.uuid4()
+    monkeypatch.setattr(gc_module, "get_ngo_id_for_auth_user", AsyncMock(return_value=ngo_id))
+    monkeypatch.setattr(gc_module, "fetch_google_connection", AsyncMock(return_value=None))
+    app.dependency_overrides[gc_module.get_current_user_id] = lambda: uuid.uuid4()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/ngos/me/google-connection", headers={"Authorization": "Bearer fake"})
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    assert resp.json() == {"connected": False, "connected_at": None, "scopes": None}
+
+@pytest.mark.asyncio
+async def test_get_google_connection_status_connected(monkeypatch):
+    from app.api import google_connection as gc_module
+    ngo_id = uuid.uuid4()
+    monkeypatch.setattr(gc_module, "get_ngo_id_for_auth_user", AsyncMock(return_value=ngo_id))
+
+    fake_connection = MagicMock()
+    fake_connection.connected_at.isoformat.return_value = "2026-08-27T12:00:00+00:00"
+    fake_connection.scopes = "https://www.googleapis.com/auth/drive.readonly"
+    monkeypatch.setattr(gc_module, "fetch_google_connection", AsyncMock(return_value=fake_connection))
+    app.dependency_overrides[gc_module.get_current_user_id] = lambda: uuid.uuid4()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/ngos/me/google-connection", headers={"Authorization": "Bearer fake"})
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["connected"] is True
+    assert body["connected_at"] == "2026-08-27T12:00:00+00:00"
+    assert body["scopes"] == "https://www.googleapis.com/auth/drive.readonly"
