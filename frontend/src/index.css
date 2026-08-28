@@ -750,7 +750,9 @@ select:hover:not(:focus, :disabled) {
 }
 
 .source-type-tag {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   width: fit-content;
   margin-top: 0.6rem;
   padding: 0.2rem 0.6rem;
@@ -759,6 +761,12 @@ select:hover:not(:focus, :disabled) {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.source-type-tag__icon {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
 }
 
 .source-type-tag--feed {

@@ -55,8 +55,21 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
 };
 
 function SourceTypeTag({ sourceType }: { sourceType: string }) {
+  const isFeed = sourceType === "structured_feed";
   return (
-    <span className={"source-type-tag" + (sourceType === "structured_feed" ? " source-type-tag--feed" : " source-type-tag--ai")}>
+    <span className={"source-type-tag" + (isFeed ? " source-type-tag--feed" : " source-type-tag--ai")}>
+      {isFeed ? (
+        <svg className="source-type-tag__icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="5" fill="currentColor" />
+        </svg>
+      ) : (
+        <svg className="source-type-tag__icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 0c.4 2.7 1.1 4.5 2.2 5.6C11.3 6.7 13.1 7.4 16 8c-2.9.6-4.7 1.3-5.8 2.4C9.1 11.5 8.4 13.3 8 16c-.4-2.7-1.1-4.5-2.2-5.6C4.7 9.3 2.9 8.6 0 8c2.9-.6 4.7-1.3 5.8-2.4C6.9 4.5 7.6 2.7 8 0Z"
+          />
+        </svg>
+      )}
       {SOURCE_TYPE_LABELS[sourceType] ?? sourceType}
     </span>
   );
