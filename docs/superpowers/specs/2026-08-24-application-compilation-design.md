@@ -41,6 +41,8 @@ New tables, alongside Phase 1's `ngo_identity`, `ngo_matching_profile`, `opportu
 
 **`fund_applications`** (one row per NGO+opportunity the NGO chose to apply to):
 - `id`, `ngo_id`, `opportunity_id`
+- `batch_id` (UUID, not unique — groups the sibling applications created by one "Apply" click;
+  indexed for the batch-progress lookup)
 - `status`: `gathering_requirements` | `validating` | `awaiting_user_info` | `drafting` |
   `pending_review` | `approved` | `submitted` | `needs_attention`
 - `submission_method`: `email` | `portal_manual` (set once known, during requirements
@@ -53,13 +55,23 @@ New tables, alongside Phase 1's `ngo_identity`, `ngo_matching_profile`, `opportu
 - `description` (e.g. "Letter of Support", "500-word statement of need")
 - `constraints` (e.g. word/character limit, file format)
 - `status`: `pending` | `satisfied` | `missing`
+- `resolved_text` (nullable — a `narrative` requirement's user-supplied answer when the profile
+  didn't have it; drafting reads this first, falling back to profile data as before)
 
 **`application_documents`** (generated or user-supplied files satisfying a requirement):
-- `id`, `application_requirement_id`, `file_path`, `source`: `generated` | `user_uploaded`,
-  `created_at`
+- `id`, `application_requirement_id`, `file_path`
+- `source`: `generated` | `user_uploaded` | `drive_matched` | `user_provided_text`
+- `drive_file_id`, `drive_file_name` (nullable — populated only when `source: drive_matched`,
+  whether auto-matched during validation or manually picked by the user; lets the review UI and
+  progress view show provenance, e.g. "Letter of Support — matched from Drive: `letter.pdf`")
+- `created_at`
 
 **`missing_info_requests`** (created when validation can't resolve a requirement automatically):
 - `id`, `fund_application_id`, `application_requirement_id`, `prompt_text`, `resolved_at`
+
+**`notifications`** (net-new, minimal — polled by the frontend, not pushed):
+- `id`, `ngo_id`, `kind` (`missing_info` | `batch_ready_for_review`), `message`, `related_id`
+  (a `batch_id` or `fund_application_id`, depending on `kind`), `read_at`, `created_at`
 
 ## Google Integration
 
@@ -84,47 +96,92 @@ connect if missing.
 
 ## Data Flow
 
-1. **Selection**: from the Phase 1 dashboard, NGO selects one or more matches and submits for
-   application. A `fund_applications` row is created per selected opportunity, status
-   `gathering_requirements`.
-2. **Requirements extraction** (per fund application):
-   a. Re-fetch and fully parse the opportunity's `source_url`.
-   b. LLM call extracts structured requirements (documents needed, narrative questions +
-      limits, deadline, submission method, application steps) into `application_requirements`,
-      same JSON-in/JSON-out prompt pattern as Phase 1's extraction.
-   c. Supplementary web search (existing `SearchProvider` abstraction) fills gaps not covered
-      by the source page (e.g. a linked application-guide PDF).
-   d. `fund_applications.submission_method` is set from what's found (`email` or
-      `portal_manual`).
-3. **Validation** (status → `validating`):
-   a. For each `document` requirement: keyword search the NGO's connected Drive
-      (`fullText contains`, Drive API v3) for a likely match.
-   b. For each `narrative` requirement or identity field: check whether
-      `ngo_matching_profile`/`ngo_identity` already has what's needed.
-   c. Anything unresolved creates a `missing_info_requests` row; status → `awaiting_user_info`.
-   d. Once the user supplies the missing file/info in-app, the corresponding
-      `application_requirements` row is marked `satisfied` and `missing_info_requests` marked
-      resolved. When all requirements are satisfied, status → `drafting`.
-4. **Drafting** (per requirement):
-   a. Narrative requirements: LLM drafts text from `ngo_matching_profile` + requirement text
-      only, using `{{token}}` placeholders for any identity reference. Over-limit output gets
-      one automatic re-prompt with the limit restated, then a truncation warning if still over.
-   b. Document requirements — "fill template" type: code parses the template's fillable fields,
-      maps them to known profile/identity/drafted-narrative data, fills programmatically (no
-      LLM in the DOCX manipulation itself). "Compose from scratch" type: LLM drafts full text
-      with placeholders, code assembles it into a DOCX via a simple internal template.
-   c. Placeholder substitution: a final deterministic code pass decrypts `ngo_identity` fields
-      and performs literal `{{token}}` replacement into every generated document. No LLM call
-      at this step.
-   d. Output stored in `application_documents`, linked to its `application_requirements` row.
-      Status → `pending_review`.
-5. **Review**: per-fund screen — left panel lists requirements, right panel shows the selected
+The pipeline is organized into three phases — **Gathering**, **Compiling**, **Applying** — driven
+by user events (an "Apply" click, a missing-info resolution, a review approval), not a scheduled
+sweep. Each application progresses independently within its batch; one blocked or failed
+application never stalls its siblings.
+
+### 0. Selection & trigger
+
+From the Phase 1 dashboard, the NGO multi-selects matches and clicks "Apply." A single `batch_id`
+is generated for the click; one `fund_applications` row is created per selected match, all
+sharing that `batch_id`, status `gathering_requirements`. An async background task is kicked off
+immediately per application (event-triggered, not polled — this is a user-initiated action the
+NGO is typically waiting on).
+
+### 1. Gathering (per application)
+
+a. Re-fetch and fully parse the opportunity's `source_url`.
+b. LLM call extracts structured requirements (documents needed, narrative questions + limits,
+   deadline, submission method, application steps) into `application_requirements`, same
+   JSON-in/JSON-out prompt pattern as Phase 1's extraction.
+c. Supplementary web search (existing `SearchProvider` abstraction) fills gaps not covered by
+   the source page (e.g. a linked application-guide PDF).
+d. `fund_applications.submission_method` is set from what's found (`email` or `portal_manual`).
+e. Status → `validating`. For each `document` requirement: keyword search the NGO's connected
+   Drive (`fullText contains`, Drive API v3) for a likely match — a hit creates an
+   `application_documents` row with `source: drive_matched` plus `drive_file_id`/
+   `drive_file_name`. For each `narrative` requirement or identity field: check whether
+   `ngo_matching_profile`/`ngo_identity` already has what's needed.
+f. Anything unresolved creates a `missing_info_requests` row; status → `awaiting_user_info`; a
+   `notifications` row (`kind: missing_info`) is created so the NGO sees "N items need your
+   input for &lt;opportunity&gt;." Other applications in the batch keep moving independently.
+g. **Missing-info resolution** (in-app, per open `missing_info_requests` row, all reachable from
+   a "Needs your input" view linked off the notification and off the batch-progress view):
+   - `document` requirement — three ways to resolve: **upload a file** (stored as
+     `application_documents`, `source: user_uploaded`); **pick from Drive** (same Drive search
+     the auto-match uses, but user-browsed — for when the keyword search missed it; stored as
+     `source: drive_matched` with the same provenance fields as an auto-match, just
+     human-confirmed); or **type it in** (plain text box; assembled into a document via the same
+     internal template the "compose from scratch" drafting path uses, no LLM involved since it's
+     verbatim user text; stored as `source: user_provided_text`).
+   - `narrative` requirement — a plain text box; saved to `application_requirements.resolved_text`
+     (drafting reads this first, falling back to profile data). One-off per application — not
+     written back to `ngo_matching_profile`; reusable answer memory is the deferred Phase 4
+     "NGO Preference Memory" enhancement, out of scope here.
+   - On any resolution: the requirement → `satisfied`, its `missing_info_requests` row →
+     `resolved_at` set. When the last open item for an application clears, it auto-resumes into
+     Compiling — no separate "continue" action.
+h. Once every requirement is `satisfied` (whether auto-resolved or user-resolved), status →
+   `drafting` and the application enters Compiling.
+
+### 2. Compiling (per application, once Gathering is fully satisfied)
+
+a. Narrative requirements: LLM drafts text from `ngo_matching_profile` + requirement text
+   (+ any `resolved_text` from missing-info answers) only, using `{{token}}` placeholders for
+   any identity reference. Over-limit output gets one automatic re-prompt with the limit
+   restated, then a truncation warning if still over.
+b. Document requirements — "fill template" type: code parses the template's fillable fields,
+   maps them to known profile/identity/drafted-narrative data, fills programmatically (no LLM in
+   the DOCX manipulation itself). "Compose from scratch" type: LLM drafts full text with
+   placeholders, code assembles it into a DOCX via a simple internal template.
+c. Placeholder substitution: a final deterministic code pass decrypts `ngo_identity` fields and
+   performs literal `{{token}}` replacement into every generated document. No LLM call at this
+   step.
+d. Output stored in `application_documents` (`source: generated`), linked to its
+   `application_requirements` row. Status → `pending_review`.
+e. **Batch review gate**: reaching `pending_review` (or `needs_attention`) does not by itself
+   surface a review request. After each application lands in one of those states, check whether
+   every sibling sharing its `batch_id` has also reached a terminal-for-this-stage state; once
+   the whole batch has, create one `notifications` row (`kind: batch_ready_for_review`) covering
+   the batch, rather than one per application.
+
+**Progress visibility**: `GET /applications/batches/{batch_id}` aggregates the batch's
+`fund_applications` by status (e.g. "3 compiled, 1 in progress, 1 awaiting your input") and, per
+application, lists its requirements with each one's resolution source (auto-matched from Drive,
+user-uploaded, typed in, drafted). The frontend polls this while a batch is active and stops once
+the batch-ready-for-review notification fires.
+
+### 3. Applying (review + submission)
+
+a. **Review**: opened from the batch notification, shows every application in that batch
+   together. Per application: left panel lists requirements, right panel shows the selected
    requirement's content (document preview labeled with which requirement it satisfies, or a
    rich text editor for narrative content pre-loaded with placeholder-substituted text). Edits
    save directly (no re-draft needed). A "Regenerate" action re-runs drafting for one
-   requirement. Approval is per-fund and independent — approving one fund's application doesn't
-   block on others still under review.
-6. **Submission** (status → `submitted`):
+   requirement. Approval is per-application within the batch — approving one doesn't require the
+   rest of the batch to be approved at the same time, just that they're all visible together.
+b. **Submission** (status → `submitted`):
    - **Email path**: composes an email (recipient from extracted requirements, subject/body
      drafted via the same placeholder-then-substitute pattern) with generated documents
      attached, sends via the connected Gmail account. Sent-message metadata (recipient, subject,
@@ -132,9 +189,9 @@ connect if missing.
    - **Portal path**: user is walked to the funder's portal with compiled data/documents shown
      alongside for manual entry; the system does not auto-fill or watch the browser in this
      phase. The user marks the application "submitted" in-app once done.
-7. **Tracker**: `fund_applications.status` (plus `submitted_at`/`submission_method`) is itself
+c. **Tracker**: `fund_applications.status` (plus `submitted_at`/`submission_method`) is itself
    the tracker — no separate table. A dashboard view lists in-flight and submitted applications
-   across funds, reusing the Phase 1 list+detail pattern.
+   across batches, reusing the Phase 1 list+detail pattern.
 
 ## Error Handling
 
@@ -151,9 +208,18 @@ connect if missing.
   placeholder substitution, template field-filling.
 - Unit test verifying `ngo_identity` fields never appear in any LLM/search request payload for
   this phase's new call sites (same security-critical invariant as Phase 1, extended).
+- Unit tests for each missing-info resolution path (upload, Drive-pick, type-in for `document`;
+  text-answer for `narrative`), asserting the requirement is marked `satisfied` and the
+  application auto-resumes into Compiling once the last open item clears.
+- Unit test for the batch review gate: a batch with one application still `awaiting_user_info`
+  produces no `batch_ready_for_review` notification; once all reach `pending_review`, exactly one
+  is created.
+- Unit test for `GET /applications/batches/{batch_id}` status aggregation and per-application
+  requirement/provenance listing.
 - Integration test for one full fund application run (extraction → validation → drafting →
   placeholder substitution) against mocked LLM/search/Drive providers.
-- Manual smoke test of selection → review → submission (both email and portal paths).
+- Manual smoke test of selection → gathering (incl. a missing-info detour) → batch review →
+  submission (both email and portal paths).
 
 ## Out of Scope — Phase 4 (Enhancements)
 
