@@ -30,10 +30,27 @@ content ever touch, and no LLM call happens at that step. Any case where an iden
 indirectly inform an LLM call (not just appear in output) uses a hashed/encoded value, never the
 raw value.
 
+**EIN becomes reversible, but only within the placeholder-substitution step.** Phase 1 stored EIN
+as `ein_hash` (one-way HMAC) only — sufficient for a "has EIN" flag, but unable to supply the
+literal value applications frequently need to display (e.g. "EIN: 12-3456789" on a form). This
+phase adds `ngo_identity.ein_enc`, encrypted the same reversible way as `legal_name_enc`/
+`address_enc`. `ein_hash` is unchanged and kept alongside it. `ein_enc` is decrypted in exactly
+one place — the same deterministic, non-AI placeholder-substitution pass that already decrypts
+`legal_name_enc`/`address_enc` — and never appears in an LLM prompt, a Drive search query, a log,
+or an API response to the frontend (Settings continues to show `has_ein: bool` only). See Data
+Flow step 2c and the EIN Reversibility subsection below.
+
 ## Data Model
 
 New tables, alongside Phase 1's `ngo_identity`, `ngo_matching_profile`, `opportunities`,
 `matches`:
+
+**`ngo_identity`** (existing Phase 1 table, one column added):
+- `ein_enc: bytes | None` — reversible encryption of the EIN, same scheme as `legal_name_enc`/
+  `address_enc`. Additive alongside the existing `ein_hash` (unchanged); set together whenever an
+  EIN is supplied via onboarding or Settings profile-edit. Never exposed via any API response —
+  Settings still reports `has_ein: bool` only. Decrypted only by the placeholder-substitution step
+  (Data Flow step 2c).
 
 **`ngo_google_connection`** (per NGO, at most one active):
 - `ngo_id`, `access_token_enc`, `refresh_token_enc` (encrypted like `ngo_identity` fields),
@@ -122,7 +139,9 @@ e. Status → `validating`. For each `document` requirement: keyword search the 
    Drive (`fullText contains`, Drive API v3) for a likely match — a hit creates an
    `application_documents` row with `source: drive_matched` plus `drive_file_id`/
    `drive_file_name`. For each `narrative` requirement or identity field: check whether
-   `ngo_matching_profile`/`ngo_identity` already has what's needed.
+   `ngo_matching_profile`/`ngo_identity` already has what's needed — for an EIN requirement
+   specifically, this is an existence check only (`ein_enc IS NOT NULL`), never a decrypt; the
+   actual value isn't touched until placeholder substitution in step 2c.
 f. Anything unresolved creates a `missing_info_requests` row; status → `awaiting_user_info`; a
    `notifications` row (`kind: missing_info`) is created so the NGO sees "N items need your
    input for &lt;opportunity&gt;." Other applications in the batch keep moving independently.
@@ -155,9 +174,11 @@ b. Document requirements — "fill template" type: code parses the template's fi
    maps them to known profile/identity/drafted-narrative data, fills programmatically (no LLM in
    the DOCX manipulation itself). "Compose from scratch" type: LLM drafts full text with
    placeholders, code assembles it into a DOCX via a simple internal template.
-c. Placeholder substitution: a final deterministic code pass decrypts `ngo_identity` fields and
-   performs literal `{{token}}` replacement into every generated document. No LLM call at this
-   step.
+c. Placeholder substitution: a final deterministic code pass decrypts `ngo_identity` fields
+   (including `ein_enc` for `{{ein}}`) and performs literal `{{token}}` replacement into every
+   generated document. No LLM call at this step. If `ein_enc IS NULL` (no EIN on file at all),
+   `{{ein}}` can't be resolved here — that case was already caught at Gathering step 1e's
+   existence check and routed to missing-info, so by this point it's always resolvable.
 d. Output stored in `application_documents` (`source: generated`), linked to its
    `application_requirements` row. Status → `pending_review`.
 e. **Batch review gate**: reaching `pending_review` (or `needs_attention`) does not by itself
