@@ -8,6 +8,7 @@ for replies.
 
 | If you want to… | Read |
 |---|---|
+| Understand what Butler is for, the principles behind it, and where it could expand | [docs/VISION.md](docs/VISION.md) |
 | Know what's built vs. planned, known gaps, decisions made | [docs/STATUS.md](docs/STATUS.md) |
 | Get a working local environment (Supabase, migrations, keys, Google OAuth) | [docs/SETUP.md](docs/SETUP.md) |
 | Learn the conventions and the privacy rules before changing code | [CLAUDE.md](CLAUDE.md) |

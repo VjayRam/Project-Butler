@@ -7,6 +7,9 @@ applications and monitor for replies. The platform is split into four phases. Ea
 **design spec** (`docs/superpowers/specs/`) and, once work starts, an **implementation plan**
 (`docs/superpowers/plans/`).
 
+For the purpose, principles and long-term possibilities behind these phases, see
+[VISION.md](VISION.md).
+
 ## Where we are
 
 **Phase 1 and the auth/Google foundation are built and working. Phase 2 is designed, and its first
