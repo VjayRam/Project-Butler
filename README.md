@@ -15,6 +15,7 @@ for replies.
 | Understand *why* a phase works the way it does | [docs/superpowers/specs/](docs/superpowers/specs/) |
 | See the task-by-task implementation plans | [docs/superpowers/plans/](docs/superpowers/plans/) |
 | Design tokens / look and feel | [DESIGN.md](DESIGN.md) |
+| See which Claude skills and agent workflows built this, and how to reuse them | [docs/SKILLS.md](docs/SKILLS.md) |
 
 ## Roadmap
 
