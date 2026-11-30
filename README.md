@@ -1,83 +1,90 @@
-# Butler — NGO Sponsor & Grant Discovery Platform
+# Butler — NGO Sponsor & Grant Platform
 
 An AI-powered platform that helps NGOs and nonprofits find qualifying corporate sponsors,
-government grants, and funding opportunities.
+government grants and other funding, and (planned) compile applications, submit them, and monitor
+for replies.
 
-## Phase 1: Discovery/Matching Engine (current)
+**Docs map**
 
-NGOs sign up, describe themselves, and receive a continuously-refreshed, ranked list of
-grant/sponsorship opportunities they qualify for — sourced from structured government data
-feeds (Grants.gov, SAM.gov) and an AI-driven web research agent.
+| If you want to… | Read |
+|---|---|
+| Know what's built vs. planned, known gaps, decisions made | [docs/STATUS.md](docs/STATUS.md) |
+| Get a working local environment (Supabase, migrations, keys, Google OAuth) | [docs/SETUP.md](docs/SETUP.md) |
+| Learn the conventions and the privacy rules before changing code | [CLAUDE.md](CLAUDE.md) |
+| Understand *why* a phase works the way it does | [docs/superpowers/specs/](docs/superpowers/specs/) |
+| See the task-by-task implementation plans | [docs/superpowers/plans/](docs/superpowers/plans/) |
+| Design tokens / look and feel | [DESIGN.md](DESIGN.md) |
 
-Design: [`docs/superpowers/specs/2026-08-10-discovery-engine-design.md`](docs/superpowers/specs/2026-08-10-discovery-engine-design.md)
-Implementation plan: [`docs/superpowers/plans/2026-08-10-discovery-engine.md`](docs/superpowers/plans/2026-08-10-discovery-engine.md)
+## Roadmap
 
-## Future Phases
+| Phase | Scope | State |
+|---|---|---|
+| 1 | **Discovery & matching** — NGOs sign up, describe themselves, get a continuously refreshed, ranked list of grants/sponsors from Grants.gov, SAM.gov and an AI web-research agent | **Built** |
+| — | **Auth & Google connection** — Supabase Auth (email/password + Google), encrypted Drive/Gmail tokens | **Built** |
+| 2 | **Application compilation & submission** — Apply trigger → Gathering (requirements, Drive validation, missing-info flow) → Compiling (AI drafting, DOCX, placeholder substitution) → Applying (review, email/portal submission) | Specified; Gathering plan written, **not started** |
+| 3 | **Response monitoring** — scoped Gmail watch on submitted applications, LLM-suggested next steps | Specified |
+| 4 | **Enhancements** — Drive semantic search, ZIP upload, email notifications, NGO preference memory, portal automation | Specified, deferred |
 
-- Automated application generation and submission
-- Monitoring for responses to submitted applications
+Detail and per-phase links are in [docs/STATUS.md](docs/STATUS.md).
 
-## Tech Stack
+## Tech stack
 
-- **Backend:** Python 3.11+, FastAPI, SQLAlchemy, managed with [uv](https://docs.astral.sh/uv/)
-- **Database:** Supabase (Postgres + pgvector)
-- **Frontend:** Vite + React + react-router
-- **LLM providers:** OpenRouter, Groq, NVIDIA NIM (free-tier, swappable via config)
-- **Search providers:** Tavily, Brave (free-tier, swappable via config)
+- **Backend:** Python 3.11+, FastAPI, async SQLAlchemy, APScheduler, managed with [uv](https://docs.astral.sh/uv/)
+- **Database & auth:** Supabase (Postgres + pgvector + Auth)
+- **Frontend:** Vite + React 18 + TypeScript + react-router
+- **LLM providers:** OpenRouter, Groq, NVIDIA NIM (free tier, swappable via config)
+- **Search providers:** Tavily, Brave (free tier, swappable via config)
+- **Data sources:** Grants.gov, SAM.gov, AI web research
 
-## Project Structure
+## Core design principle
+
+NGO identity data (legal name, EIN, address, contacts, exact finances) is encrypted, stored in a
+separate table, and **never sent to any LLM or external API**. LLMs only see an anonymised,
+bucketed matching profile. Where generated documents need identity facts, the LLM emits
+`{{placeholders}}` that a deterministic non-AI step fills in. Details in
+[CLAUDE.md](CLAUDE.md#the-privacy-invariant-do-not-break-this).
+
+## Project structure
 
 ```
-backend/    FastAPI app, services, providers, tests (see backend/README.md once scaffolded)
-frontend/   Vite + React app (see frontend/README.md once scaffolded)
-docs/       Design specs and implementation plans
+backend/    FastAPI app (app/api, services, providers, models), SQL migrations (db/migrations), tests
+frontend/   Vite + React SPA (src/pages, components, lib)
+docs/       SETUP.md, STATUS.md, design specs and implementation plans (superpowers/)
+DESIGN.md   Frontend design tokens
+CLAUDE.md   Conventions and privacy rules for developers and AI agents
 ```
 
-## Getting Started
+## Quick start
 
-### Backend
+Full instructions, including the Supabase and Google setup this depends on, are in
+[docs/SETUP.md](docs/SETUP.md). Once you have a Supabase project with the migrations applied:
 
 ```bash
+# Backend  (http://localhost:8001)
 cd backend
-uv sync                                 # install dependencies
-cp .env.example .env                    # then fill in DATABASE_URL, ENCRYPTION_KEY,
-                                         # SUPABASE_JWT_SECRET, and at least one
-                                         # LLM/search provider key
+uv sync
+cp .env.example .env     # fill in DATABASE_URL, ENCRYPTION_KEY, SUPABASE_JWT_SECRET/SUPABASE_URL,
+                         # one LLM key and one search key
 uv run uvicorn app.main:app --reload --port 8001
-```
 
-Run the test suite:
-
-```bash
-cd backend
-uv run pytest -v
-```
-
-Run the discovery-engine jobs once manually (structured feed sync, AI research, matching)
-instead of waiting for the daily scheduler:
-
-```bash
-cd backend
-uv run python trigger_jobs.py
-```
-
-### Frontend
-
-```bash
+# Frontend (http://localhost:5173) — second terminal
 cd frontend
 npm install
-cp .env.example .env                    # set VITE_API_URL (e.g. http://localhost:8001)
-                                         # and, once auth is wired up, VITE_SUPABASE_URL
-                                         # + VITE_SUPABASE_ANON_KEY
-npm run dev                             # serves on http://localhost:5173
+cp .env.example .env     # set VITE_API_URL=http://localhost:8001, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+npm run dev
 ```
 
-Run the frontend test suite:
+Run the discovery jobs once instead of waiting for the 2/3/4 am scheduler:
 
 ```bash
-cd frontend
-npm test
+cd backend && uv run python trigger_jobs.py
 ```
 
-Note: the frontend expects the backend's CORS_ALLOWED_ORIGINS (backend/.env) to include
-`http://localhost:5173`.
+Tests:
+
+```bash
+cd backend && uv run pytest -v     # 93 pass, 2 skipped (need TEST_DATABASE_URL)
+cd frontend && npm test            # vitest
+```
+
+The backend's `CORS_ALLOWED_ORIGINS` must include `http://localhost:5173`.

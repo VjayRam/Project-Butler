@@ -281,6 +281,13 @@ components:
     typography: "{typography.body-sm}"
 ---
 
+> **Note for Butler developers:** this file is a design-system analysis of Cursor's marketing
+> site, adopted as the visual basis for Butler's frontend (commit `1f643d3`). The source of truth
+> for what actually ships is the CSS-variable block at the top of `frontend/src/index.css`
+> (Butler uses a **dark** warm theme with the orange accent, and Inter/JetBrains Mono instead of
+> CursorGothic). Where this file and `index.css` differ, `index.css` wins. The "Cursor" naming and
+> the pastel AI-timeline palette below are reference material, not Butler branding.
+
 ## Overview
 
 Cursor's marketing site reads as a quietly-confident developer brand that believes in editorial calm over IDE-darkness. The base canvas is **warm cream** (`{colors.canvas}` — #f7f7f4) holding warm near-black ink (`{colors.ink}` — #26251e) for body and display alike. The single brand voltage is **Cursor Orange** (`{colors.primary}` — #f54e00) reserved for primary CTAs and the wordmark — used scarcely.

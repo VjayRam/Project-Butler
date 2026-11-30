@@ -1,7 +1,7 @@
 [project]
-name = "discovery-engine"
+name = "butler-backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Butler backend: NGO grant discovery, matching and (planned) application automation"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
